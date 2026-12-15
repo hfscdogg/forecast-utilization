@@ -13,7 +13,10 @@ void scheduled_photo_picker()
     // If scoring itself fails, the newest photo is suggested.
     PICKER_TO = "henry@getlivewire.com";
     PICKER_FROM = "henry@getlivewire.com";
-    POOL_SIZE = 15;
+    // Photos sent for scoring: each job's newest photo first, newest job
+    // first, so a week with up to 20 jobs gets every job scored (Henry
+    // 2026-12-15, after the Kashouty photos never reached the picker).
+    POOL_SIZE = 20;
     MAX_SHOWN = 6;
     // At most this many photos per deal in the email, unless there are not
     // enough other photos to fill MAX_SHOWN (Henry 2026-11-06).

@@ -363,12 +363,12 @@ NAILED_IT_MAX_CANDIDATES   = 6;                     /* shown in the picker email
 
 /* Vision scoring (nailed_it_score.dg, Henry 2026-11-04: "Nailed it has
  * more to do with how the picture looks"). One Claude API call per Sunday
- * scores the newest NAILED_IT_SCORING_POOL eligible photos on how well
+ * scores NAILED_IT_SCORING_POOL eligible photos (each job's newest first) on how well
  * they show off finished work. Ranks the picker email; the top photo is
  * the no-pick fallback only if it scores >= NAILED_IT_MIN_SCORE. About
  * $0.10 a week. */
 NAILED_IT_SCORING_MODEL    = "claude-opus-5-5";
-NAILED_IT_SCORING_POOL     = 15;
+NAILED_IT_SCORING_POOL     = 20;                    /* 2026-12-15: was 15; one per job first */
 NAILED_IT_MIN_SCORE        = 7;
 NAILED_IT_PICKER_TO        = "henry@getlivewire.com";
 NAILED_IT_PICKER_DAY       = "Sunday";
