@@ -457,3 +457,23 @@ def test_credit_drops_a_tbd_job_name():
     credit = _credit_line({"job_name": "TBD", "installed": "Leon and Sony", "sent_by": "Andre Smith"})
     assert credit == "Leon and Sony &middot; crew: Andre Smith"
     assert "TBD" not in _credit_line({"job_name": " tbd ", "installed": "x"})
+
+
+# --- busy week: every job reaches scoring (Henry 2026-12-15) ----------------
+
+def test_busy_week_still_scores_an_early_job():
+    """Dec 13 picker: 69 newer photos from 12 other jobs synced after the
+    seven Kashouty photos (Dec 8). The Deluge pool used to stop at the 60
+    newest photos, so Kashouty never reached scoring. Every job's newest
+    photo must make the 20 sent for scoring."""
+    now = datetime(2026, 12, 13, 21, 0, tzinfo=timezone.utc)
+    kashouty = [_synced(f"2026-12-08_Deal32629_JonathanKashouty_AndreSmith_TV-and-Security-Upgrades_{s}.jpg",
+                        "2026-12-08T23:00:00Z") for s in ("752020", "653024", "752022", "741005", "739054", "710029", "653026")]
+    newer = []
+    for i in range(69):
+        deal = 32700 + i % 12
+        newer.append(_synced(f"2026-12-1{i % 3 + 0}_Deal{deal}_Client{deal}_Crew_Job_{900000 + i}.jpg",
+                             f"2026-12-{10 + i % 3}T{10 + i % 10:02d}:{i % 60:02d}:00Z"))
+    cands = select_candidates(newer + kashouty, now, limit=20)
+    assert "Deal 32629" in [c["group"] for c in cands[:13]]
+    assert len({c["group"] for c in cands[:13]}) == 13  # one per job first

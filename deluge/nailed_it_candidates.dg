@@ -38,7 +38,9 @@ List nailed_it_candidates(int max_count)
     PHOTO_ROOT_FOLDER_IDS = {"143dzFkXWASz9EI2awBfGEWNjdrhEAqP5", "1EgXWaKto9U39GNwNNS7mCkZR0LpBhTFO"};
     PHOTO_MAX_AGE_DAYS = 30;
     // Deluge has no while loop: iterate a fixed page budget instead.
-    PAGE_BUDGET = {1, 2, 3, 4, 5};
+    // Ten pages of 100 covers every photo in the window (about 570 in the
+    // 30 days before 2026-12-13), so the spread below sees every job.
+    PAGE_BUDGET = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     // Interim source (Henry 2026-11-04: "grab some finished photos from
     // our website to use for now") until the Zoho CRM photo sync lands.
     // Hand-picked finished installs from getlivewire.com: no faces, no
@@ -69,8 +71,13 @@ List nailed_it_candidates(int max_count)
 
     cutoff = zoho.currenttime.subDay(PHOTO_MAX_AGE_DAYS).toString("yyyy-MM-dd'T'HH:mm:ss");
 
-    // Newest-first eligible photos, up to POOL_CAP, before spreading by deal.
-    POOL_CAP = max_count * 4;
+    // Every eligible photo in the window, newest first, before spreading
+    // by deal. This used to stop at the newest max_count * 4 photos (60),
+    // so in a busy week an earlier job never reached the spread: on
+    // 2026-12-13, 69 newer photos from 12 other jobs pushed out all seven
+    // Kashouty photos from Dec 8 (Henry 2026-12-15). Reading the whole
+    // window lets the spread put each job's newest photo in, newest job
+    // first, so every job from the week gets scored.
     pool = List();
     group_counts = Map();
     candidates = List();
@@ -136,7 +143,7 @@ List nailed_it_candidates(int max_count)
             {
                 for each f in files
                 {
-                    if(pool.size() < POOL_CAP && !used_ids.contains(f.get("id")))
+                    if(!used_ids.contains(f.get("id")))
                     {
                         desc = f.get("description");
                         if(desc == null)
@@ -286,7 +293,7 @@ List nailed_it_candidates(int max_count)
                 }
             }
             next_token = resp.get("nextPageToken");
-            if(pool.size() >= POOL_CAP || next_token == null || next_token == "")
+            if(next_token == null || next_token == "")
             {
                 keep_going = false;
             }

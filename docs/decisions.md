@@ -1364,3 +1364,29 @@ Still open:
 4. A week whose Monday actuals run failed and was never re-run shows in
    the "Weeks missing" banner and is left out of that month's average.
 5. The Weekly Utilization Actuals schedule's time zone is unverified.
+
+## 2026-12-15: Nailed It picker reads every photo in the window
+
+Zack asked why Andre's seven Kashouty photos (Deal 32629, synced to Drive
+Dec 8) never showed up in the Dec 13 picker email. The CRM sync had copied
+and logged them; the picker never saw them. `nailed_it_candidates` kept
+only the newest `max_count * 4` (60) eligible photos before spreading by
+deal, and 69 photos from 12 other jobs synced between Dec 8 and the Sunday
+run, so Kashouty fell past the cutoff.
+
+Henry 2026-12-15 (yes to the fix): score every job from the week, one per
+job first.
+- `nailed_it_candidates.dg`: no pool cap. Every eligible photo in the
+  30-day window is read (page budget raised from 5 to 10 pages of 100)
+  and then spread by deal, so the list starts with each job's newest
+  photo, newest job first. Eligibility is unchanged.
+- `scheduled_photo_picker.dg`: POOL_SIZE 15 to 20, so a week with up to
+  20 jobs gets every job scored. `NAILED_IT_SCORING_POOL` in config.dg
+  matches.
+- Python mirror (`select_candidates`) never had the cap; a regression test
+  covers the Dec 13 case.
+
+To go live, paste `nailed_it_candidates` and `scheduled_photo_picker` into
+Creator. Nothing else changes; the Monday and Thursday schedules stay as
+they are.
+
