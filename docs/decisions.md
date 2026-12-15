@@ -1390,3 +1390,14 @@ To go live, paste `nailed_it_candidates` and `scheduled_photo_picker` into
 Creator. Nothing else changes; the Monday and Thursday schedules stay as
 they are.
 
+
+Later the same day, before pasting into Creator: reading the whole window
+means every photo in it (about 570) goes through the per-photo block, and
+Creator caps the statements one run may execute (the 2026-10-05 actuals
+failure). The block now only works out each CRM sync file's group (its
+deal, or its client or job when there is no deal) and defers the full
+name parse (client, crew, job, map building) to the photos the spread
+actually picks. Brand Library files are still parsed in full, since they
+need their description to be eligible and are few. Same candidates in the
+same order; roughly a third of the statements per photo. The Python
+mirror is unchanged because the behavior is unchanged.
