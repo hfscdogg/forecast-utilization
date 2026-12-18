@@ -43,7 +43,9 @@ Map qbo_pl_collect(List rows, List account_ids)
             sub_rows = sub.get("Row");
             if(sub_rows != null)
             {
-                found.putAll(thisapp.qbo_pl_collect(sub_rows, account_ids));
+                // Two statements: Creator rejects putAll() around a call.
+                child = thisapp.qbo_pl_collect(sub_rows, account_ids);
+                found.putAll(child);
             }
         }
     }
