@@ -1426,8 +1426,8 @@ Security Monitoring Expenses and the Parasol expense are left out.
   style; on any error it returns "" and emails Henry, so the Monday email
   never fails over it.
 - `send_actuals_email.dg` places it under the Raving Fan Snapshot behind
-  `HEALTHCARE_CARD_LIVE` (false until Henry has seen a preview and says
-  yes) and gains a preview mode.
+  `HEALTHCARE_CARD_LIVE` (false until Henry had seen a preview; he said
+  yes 2026-12-18, so it is now true) and gains a preview mode.
 - `run_actuals_preview.dg` sends this week's actuals email to Henry only:
   no history write, no Nailed It photo shared or marked Used.
 - Average plan prices (Zoho Billing, Dec 16) are constants in the block;

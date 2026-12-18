@@ -70,9 +70,9 @@ void send_actuals_email(Map result)
         EMAIL_TO = result.get("preview_to");
     }
     // Healthcare Goal card (healthcare_goal_block.dg, Henry 2026-12-18:
-    // QuickBooks as the source of truth). Off for the team until Henry has
-    // seen a preview and said yes; previews always show it.
-    HEALTHCARE_CARD_LIVE = false;
+    // QuickBooks as the source of truth). Henry saw the preview and said
+    // yes 2026-12-18, so the team email carries it from Dec 21 on.
+    HEALTHCARE_CARD_LIVE = true;
 
     techs = result.get("techs");
     rollup = result.get("rollup");
