@@ -60,6 +60,19 @@ void send_actuals_email(Map result)
     // group-list suggestion (PM/Leadership/Logistics + Production).
     EMAIL_TO = "all@getlivewire.com";
     EMAIL_SENDER = "henry@getlivewire.com";
+    // Preview (run_actuals_preview.dg): result carries preview_to, the
+    // email goes there alone with "[Preview]" in the subject, and no
+    // Nailed It photo is shared or marked Used.
+    is_preview = false;
+    if(result.containKey("preview_to") && result.get("preview_to") != null)
+    {
+        is_preview = true;
+        EMAIL_TO = result.get("preview_to");
+    }
+    // Healthcare Goal card (healthcare_goal_block.dg, Henry 2026-12-18:
+    // QuickBooks as the source of truth). Henry saw the preview and said
+    // yes 2026-12-18, so the team email carries it from Dec 21 on.
+    HEALTHCARE_CARD_LIVE = true;
 
     techs = result.get("techs");
     rollup = result.get("rollup");
@@ -486,6 +499,15 @@ void send_actuals_email(Map result)
         raving_fan_block = "";
     }
 
+    // Healthcare Goal card, right under the Raving Fan Snapshot. The
+    // function returns "" on any error (and alerts Henry), so the email
+    // always goes out.
+    healthcare_block = "";
+    if(HEALTHCARE_CARD_LIVE || is_preview)
+    {
+        healthcare_block = thisapp.healthcare_goal_block();
+    }
+
     // Banner and lead-in vary by mode.
     banner = "";
     if(isolved_pending)
@@ -600,7 +622,7 @@ void send_actuals_email(Map result)
                 nailed_rec_id = pk.ID;
             }
         }
-        if(nailed_rec_id == null)
+        if(nailed_rec_id == null && !is_preview)
         {
             // No pick: Sunday's "Suggested" record, the top vision-scored
             // photo, written only when it cleared the score bar
@@ -864,6 +886,7 @@ void send_actuals_email(Map result)
         "</style></head><body>" +
         "<h2>Utilization Actuals for " + week_label + "</h2>" +
         raving_fan_block +
+        healthcare_block +
         banner +
         lead_in +
         verdict_block +
@@ -889,16 +912,22 @@ void send_actuals_email(Map result)
         "<td></td>" +
         "</tr></tfoot></table></body></html>";
 
+    subject_prefix = "";
+    if(is_preview)
+    {
+        subject_prefix = "[Preview] ";
+    }
     sendmail
     [
         from: EMAIL_SENDER
         to: EMAIL_TO
-        subject: "Utilization Actuals for " + week_label
+        subject: subject_prefix + "Utilization Actuals for " + week_label
         message: html
     ];
 
-    // Only a photo that actually went out is retired from the pool.
-    if(nailed_rec_id != null && verdict_block != "")
+    // Only a photo that actually went out to the team is retired from the
+    // pool; a preview leaves it for Monday.
+    if(nailed_rec_id != null && verdict_block != "" && !is_preview)
     {
         used = Nailed_It_Photos[ID == nailed_rec_id];
         used.Status = "Used";

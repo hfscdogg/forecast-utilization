@@ -1401,3 +1401,36 @@ actually picks. Brand Library files are still parsed in full, since they
 need their description to be eligible and are few. Same candidates in the
 same order; roughly a third of the statements per photo. The Python
 mirror is unchanged because the behavior is unchanged.
+
+## 2026-12-18: Healthcare Goal card in the actuals email, from QuickBooks
+
+Henry (Dec 16): show progress toward covering 70% of employee only
+healthcare in the Monday email. Livewire covers 50% today and steps up to
+70% when monthly recurring revenue reaches $49,000 (Dec 1 Strategic
+Planning notes). It is a
+step, not a sliding percentage. Plans-a-week math runs to Dec 31, 2027.
+
+Henry (Dec 18, after Stacy's Dec 17 question): QuickBooks is the source of
+truth, not Zoho Billing. Recurring revenue is Stacy's P&L definition:
+Invision Monitoring Income (242) plus Security Monitoring Income (245)
+less Security Discounts (246), accrual basis, for the last closed month.
+Security Monitoring Expenses and the Parasol expense are left out.
+
+- `healthcare_goal_data.dg` pulls a two-month P&L from QuickBooks through
+  a new Creator connection named `quickbooks` and the app variable
+  `QBO_REALM_ID` (the company id). A month counts once it ended 15 days
+  ago (`CLOSE_LAG_DAYS`), so Jan 4 still shows November.
+- `qbo_pl_collect.dg` walks the report to any depth (recursive), matching
+  accounts by id.
+- `healthcare_goal_block.dg` renders the card in the Raving Fan card's
+  style; on any error it returns "" and emails Henry, so the Monday email
+  never fails over it.
+- `send_actuals_email.dg` places it under the Raving Fan Snapshot behind
+  `HEALTHCARE_CARD_LIVE` (false until Henry had seen a preview; he said
+  yes 2026-12-18, so it is now true) and gains a preview mode.
+- `run_actuals_preview.dg` sends this week's actuals email to Henry only:
+  no history write, no Nailed It photo shared or marked Used.
+- Average plan prices (Zoho Billing, Dec 16) are constants in the block;
+  refresh them when prices change.
+- Python mirror: `healthcare_goal.py`, tests in
+  `tests/test_healthcare_goal.py`.

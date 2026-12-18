@@ -1,0 +1,181 @@
+String healthcare_goal_block()
+{
+    // Healthcare Goal card for the Monday actuals email, under the Raving
+    // Fan Snapshot. Python mirror: healthcare_goal.py (render_card).
+    //
+    // Henry 2026-12-16: Livewire covers 50% of employee only healthcare
+    // today and steps up to 70% when monthly recurring revenue reaches
+    // $49,000 (Dec 1 Strategic Planning notes). Not a
+    // sliding percentage: a step. Deadline for the plans-a-week math is
+    // Dec 31, 2027 (Henry, so the goal isn't demoralizing).
+    // Henry 2026-12-18: QuickBooks is the source of truth
+    // (healthcare_goal_data.dg), so the card moves once a month and
+    // compares with the month before.
+    //
+    // Returns "" on any error so the email still goes out; the error goes
+    // to Henry alone.
+    TARGET_RMR = 49000;
+    COVERAGE_NOW_PCT = 50;
+    COVERAGE_GOAL_PCT = 70;
+    DEADLINE = "2027-12-31";
+    DEADLINE_LABEL = "Dec 31, 2027";
+    // Average monthly price of a live paid plan in Zoho Billing, Dec 16
+    // 2026 (annual plans / 12, free plans left out). List prices, before
+    // security discounts. Refresh when prices change.
+    AVG_PLAN_ALL = 50.54;
+    AVG_PLAN_INVISION = 44.42;
+    AVG_PLAN_SECURITY = 53.80;
+    // Livewire Design System v3.0, same tokens as the Raving Fan card.
+    CARD_BG = "#FAFAF9";
+    CARD_BORDER = "#E5E5E0";
+    INK = "#1A1A1A";
+    TEXT_SECONDARY = "#6B6B60";
+    COPPER = "#F7941D";
+    SANS = "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif";
+    ALERT_TO = "henry@getlivewire.com";
+
+    block = "";
+    try
+    {
+        d = thisapp.healthcare_goal_data();
+        if(d.get("accounts_found") == 0)
+        {
+            sendmail
+            [
+                from: ALERT_TO
+                to: ALERT_TO
+                subject: "Healthcare Goal card left out: no QuickBooks accounts found"
+                message: "The Monday email went without the Healthcare Goal card. The QuickBooks P&L came back without Invision Monitoring Income or Security Monitoring Income for " + d.get("month_label") + "."
+            ];
+            return "";
+        }
+        rmr = d.get("rmr");
+        prior = d.get("prior_rmr");
+        change = rmr - prior;
+        gap = TARGET_RMR - rmr;
+        reached = gap <= 0;
+        if(reached)
+        {
+            gap = 0;
+        }
+        pct_of_target = (rmr * 100 / TARGET_RMR).round(0).toLong();
+        if(pct_of_target > 100)
+        {
+            pct_of_target = 100;
+        }
+        if(pct_of_target < 0)
+        {
+            pct_of_target = 0;
+        }
+        rest_pct = 100 - pct_of_target;
+
+        // Plans a week to close the gap by the deadline, no cancellations.
+        today = zoho.currentdate;
+        days_left = daysBetween(today, DEADLINE.toDate());
+        weeks_left = days_left / 7.0;
+        if(weeks_left < 1)
+        {
+            weeks_left = 1;
+        }
+        plans_all = (ceil(gap / AVG_PLAN_ALL) / weeks_left).round(1);
+        plans_inv = (ceil(gap / AVG_PLAN_INVISION) / weeks_left).round(1);
+        plans_sec = (ceil(gap / AVG_PLAN_SECURITY) / weeks_left).round(1);
+        weeks_disp = weeks_left.round(0).toLong();
+
+        // Whole dollars with thousands commas, up to $999,999.
+        money = Map();
+        vals = Map();
+        vals.put("rmr", rmr);
+        vals.put("gap", gap);
+        vals.put("target", TARGET_RMR);
+        vals.put("change", abs(change));
+        for each k in vals.keys()
+        {
+            n = vals.get(k).round(0).toLong();
+            if(n >= 1000)
+            {
+                th = floor(n / 1000).toLong();
+                rem = (n % 1000).toString();
+                s = th + "," + leftpad(rem, 3).replaceAll(" ", "0");
+            }
+            else
+            {
+                s = n.toString();
+            }
+            money.put(k, "$" + s);
+        }
+
+        change_line = "Same as " + d.get("prior_month_label");
+        if(change > 0.5)
+        {
+            change_line = "&#9650; " + money.get("change") + " from " + d.get("prior_month_label");
+        }
+        if(change < -0.5)
+        {
+            change_line = "&#9660; " + money.get("change") + " from " + d.get("prior_month_label");
+        }
+
+        covered_disp = COVERAGE_NOW_PCT + "%";
+        lead_line = "Livewire covers " + COVERAGE_NOW_PCT + "% of employee only healthcare today. Coverage steps up to " + COVERAGE_GOAL_PCT + "% when monthly recurring revenue reaches " + money.get("target") + ".";
+        plans_line = "<strong>About " + plans_all.round(0).toLong() + " new plans a week</strong> gets us to " + money.get("target") + " by " + DEADLINE_LABEL + ".";
+        if(reached)
+        {
+            covered_disp = COVERAGE_GOAL_PCT + "%";
+            lead_line = "Monthly recurring revenue reached " + money.get("target") + ", the level that steps employee only healthcare coverage up to " + COVERAGE_GOAL_PCT + "%.";
+            plans_line = "<strong>Goal reached.</strong> Every plan we add now builds toward 100%.";
+        }
+
+        stat_label = "margin:4px 0 0;font-size:10px;line-height:12px;letter-spacing:0.08em;text-transform:uppercase;font-weight:600;color:" + TEXT_SECONDARY + ";";
+        stat_label_bold = "margin:2px 0 0;font-size:10px;line-height:12px;letter-spacing:0.08em;text-transform:uppercase;font-weight:700;color:" + INK + ";";
+        big = "margin:0;font-size:24px;line-height:28px;font-weight:700;color:" + INK + ";";
+        cell = "padding:8px 4px;text-align:center;vertical-align:middle;";
+        cell_div = cell + "border-left:1px solid " + CARD_BORDER + ";";
+
+        block = "<table role='presentation' cellpadding='0' cellspacing='0' border='0' width='100%' style='width:100%;background:" + CARD_BG + ";border:1px solid " + CARD_BORDER + ";border-collapse:separate;margin:0 0 16px;'><tr><td style='padding:14px 20px 12px;font-family:" + SANS + ";'>" +
+            "<table role='presentation' cellpadding='0' cellspacing='0' border='0' width='100%'><tr>" +
+            "<td style='font-family:" + SANS + ";font-size:16px;line-height:20px;font-weight:700;color:" + INK + ";text-align:left;vertical-align:baseline;'>Healthcare Goal</td>" +
+            "<td style='font-family:" + SANS + ";font-size:12px;line-height:20px;color:" + TEXT_SECONDARY + ";text-align:right;vertical-align:baseline;white-space:nowrap;'>" + d.get("month_label") + " close</td>" +
+            "</tr></table>" +
+            "<p style='margin:6px 0 0;font-size:13px;line-height:18px;color:" + INK + ";'>" + lead_line + "</p>" +
+            "<table role='presentation' cellpadding='0' cellspacing='0' border='0' width='100%' style='margin:12px 0 0;'><tr>" +
+            "<td width='" + pct_of_target + "%' height='10' bgcolor='" + COPPER + "' style='width:" + pct_of_target + "%;height:10px;background:" + COPPER + ";font-size:0;line-height:0;'>&nbsp;</td>";
+        if(rest_pct > 0)
+        {
+            block = block + "<td width='" + rest_pct + "%' height='10' bgcolor='" + CARD_BORDER + "' style='width:" + rest_pct + "%;height:10px;background:" + CARD_BORDER + ";font-size:0;line-height:0;'>&nbsp;</td>";
+        }
+        block = block + "</tr></table>" +
+            "<table role='presentation' cellpadding='0' cellspacing='0' border='0' width='100%' style='margin:4px 0 0;'><tr>" +
+            "<td style='font-size:11px;line-height:14px;color:" + TEXT_SECONDARY + ";text-align:left;'>" + pct_of_target + "% of the way to " + money.get("target") + "</td>" +
+            "<td style='font-size:11px;line-height:14px;color:" + TEXT_SECONDARY + ";text-align:right;'>" + COVERAGE_GOAL_PCT + "% coverage</td>" +
+            "</tr></table>" +
+            "<table role='presentation' cellpadding='0' cellspacing='0' border='0' width='100%' style='margin:10px 0 0;border-top:1px solid " + CARD_BORDER + ";border-bottom:1px solid " + CARD_BORDER + ";'><tr>" +
+            "<td width='22%' style='" + cell + "'><p style='" + big + "'>" + covered_disp + "</p><p style='" + stat_label + "'>Covered today</p></td>" +
+            "<td width='26%' style='" + cell_div + "'><p style='" + big + "'>" + money.get("rmr") + "</p><p style='" + stat_label + "'>Recurring revenue</p><p style='margin:3px 0 0;font-size:11px;line-height:14px;color:" + INK + ";'>" + change_line + "</p></td>" +
+            "<td width='26%' style='" + cell_div + "'><p style='" + big + "'>" + money.get("target") + "</p><p style='" + stat_label + "'>Unlocks " + COVERAGE_GOAL_PCT + "%</p></td>" +
+            "<td width='26%' style='" + cell_div + "'><p style='margin:0;font-size:34px;line-height:38px;font-weight:700;color:" + COPPER + ";'>" + money.get("gap") + "</p><p style='" + stat_label_bold + "'>To go</p></td>" +
+            "</tr></table>" +
+            "<p style='margin:12px 0 0;font-size:13px;line-height:18px;color:" + INK + ";'>" + plans_line + "</p>";
+        if(!reached)
+        {
+            block = block + "<table role='presentation' cellpadding='0' cellspacing='0' border='0' width='100%' style='margin:8px 0 0;border-top:1px solid " + CARD_BORDER + ";border-bottom:1px solid " + CARD_BORDER + ";'><tr>" +
+                "<td width='34%' style='" + cell + "'><p style='margin:0;font-size:24px;line-height:28px;font-weight:700;color:" + COPPER + ";'>" + plans_all + "</p><p style='" + stat_label_bold + "'>New plans a week</p><p style='margin:3px 0 0;font-size:11px;line-height:14px;color:" + TEXT_SECONDARY + ";'>Any mix, $" + AVG_PLAN_ALL.round(0).toLong() + " average</p></td>" +
+                "<td width='33%' style='" + cell_div + "'><p style='" + big + "'>" + plans_inv + "</p><p style='" + stat_label + "'>If all Invision</p><p style='margin:3px 0 0;font-size:11px;line-height:14px;color:" + TEXT_SECONDARY + ";'>$" + AVG_PLAN_INVISION.round(0).toLong() + " average plan</p></td>" +
+                "<td width='33%' style='" + cell_div + "'><p style='" + big + "'>" + plans_sec + "</p><p style='" + stat_label + "'>If all security</p><p style='margin:3px 0 0;font-size:11px;line-height:14px;color:" + TEXT_SECONDARY + ";'>$" + AVG_PLAN_SECURITY.round(0).toLong() + " average plan</p></td>" +
+                "</tr></table>";
+        }
+        block = block + "<p style='margin:12px 0 0;font-size:11px;line-height:14px;color:" + TEXT_SECONDARY + ";'>Monthly recurring revenue from QuickBooks for " + d.get("month_label") + ": Invision and security monitoring income, less security discounts. Plans a week assume no cancellations over the " + weeks_disp + " weeks left. Every subscription we add gets us closer.</p>" +
+            "</td></tr></table>";
+    }
+    catch (hc_err)
+    {
+        block = "";
+        sendmail
+        [
+            from: ALERT_TO
+            to: ALERT_TO
+            subject: "Healthcare Goal card left out of the utilization email"
+            message: "The Healthcare Goal card could not be built, so the email went without it. Check the quickbooks connection and the QBO_REALM_ID app variable in Forecast Utilization. Error:\n\n" + hc_err.toString()
+        ];
+    }
+    return block;
+}

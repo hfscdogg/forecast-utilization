@@ -1,0 +1,84 @@
+Map healthcare_goal_data()
+{
+    // Monthly recurring revenue from QuickBooks for the healthcare goal card
+    // (Henry 2026-12-18: "using QuickBooks as the source of truth", after
+    // Stacy asked that it match the P&L). Python mirror: healthcare_goal.py.
+    //
+    // Recurring revenue, Stacy's definition (Dec 17 email): Invision
+    // Monitoring Income plus Security Monitoring Income, less Security
+    // Discounts, on the accrual P&L. Security Monitoring Expenses and the
+    // Parasol expense are left out. Accounts by QuickBooks id so a rename
+    // can't break it (ids from the warehouse's raw_qbo.report_lines).
+    ACCT_INVISION = "242";          // Invision Monitoring Income
+    ACCT_SECURITY = "245";          // Security Monitoring Income (parent's own postings)
+    ACCT_SECURITY_DISCOUNTS = "246"; // Security Monitoring Income: Security Discounts
+    // A month counts once it ended at least this many days ago, so the
+    // books have had time to close. Mid-month runs before then still show
+    // the month before.
+    CLOSE_LAG_DAYS = 15;
+
+    realm = thisapp.Variables.QBO_REALM_ID;
+    today = zoho.currentdate;
+    anchor = today.subDay(CLOSE_LAG_DAYS);
+    closed_start = anchor.toStartOfMonth().subMonth(1);
+    closed_end = closed_start.addMonth(1).subDay(1);
+    prior_start = closed_start.subMonth(1);
+
+    url = "https://quickbooks.api.intuit.com/v3/company/" + realm +
+        "/reports/ProfitAndLoss?start_date=" + prior_start.toString("yyyy-MM-dd") +
+        "&end_date=" + closed_end.toString("yyyy-MM-dd") +
+        "&summarize_column_by=Month&accounting_method=Accrual&minorversion=75";
+    resp = invokeurl
+    [
+        url: url
+        type: GET
+        headers: {"Accept": "application/json"}
+        connection: "quickbooks"
+    ];
+    report = resp.toMap();
+    rows = report.get("Rows").get("Row");
+    ids = List();
+    ids.add(ACCT_INVISION);
+    ids.add(ACCT_SECURITY);
+    ids.add(ACCT_SECURITY_DISCOUNTS);
+    found = thisapp.qbo_pl_collect(rows, ids);
+
+    // Columns: 0 = account label, 1 = prior month, 2 = closed month,
+    // 3 = Total. A missing account or blank cell counts as zero.
+    amounts = Map();
+    for each col in {1, 2}
+    {
+        month_vals = Map();
+        for each acct in ids
+        {
+            v = 0.0;
+            cells = found.get(acct);
+            if(cells != null && cells.size() > col)
+            {
+                raw = cells.get(col).get("value");
+                if(raw != null && raw.toString() != "")
+                {
+                    v = raw.toDecimal();
+                }
+            }
+            month_vals.put(acct, v);
+        }
+        amounts.put(col.toString(), month_vals);
+    }
+    closed_vals = amounts.get("2");
+    prior_vals = amounts.get("1");
+
+    out = Map();
+    out.put("month_label", closed_start.toString("MMMM yyyy"));
+    out.put("prior_month_label", prior_start.toString("MMMM"));
+    out.put("invision", closed_vals.get(ACCT_INVISION));
+    out.put("security", closed_vals.get(ACCT_SECURITY));
+    out.put("security_discounts", closed_vals.get(ACCT_SECURITY_DISCOUNTS));
+    // Discounts post as negative figures, so adding them subtracts them.
+    rmr = closed_vals.get(ACCT_INVISION) + closed_vals.get(ACCT_SECURITY) + closed_vals.get(ACCT_SECURITY_DISCOUNTS);
+    prior_rmr = prior_vals.get(ACCT_INVISION) + prior_vals.get(ACCT_SECURITY) + prior_vals.get(ACCT_SECURITY_DISCOUNTS);
+    out.put("rmr", rmr);
+    out.put("prior_rmr", prior_rmr);
+    out.put("accounts_found", found.size());
+    return out;
+}

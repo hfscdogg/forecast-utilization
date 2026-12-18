@@ -1,0 +1,44 @@
+void run_actuals_preview()
+{
+    // Preview of the Monday Utilization Actuals email, to Henry only
+    // (Henry's rule: he sees a test before anything reaches the team).
+    // Same week and same data as scheduled_actuals would use today, with
+    // three differences: it goes to henry@ only, it writes nothing to
+    // Utilization_Actuals_History, and it neither shares nor retires a
+    // Nailed It photo (send_actuals_email.dg skips both when preview_to
+    // is set). It also shows the Healthcare Goal card even while
+    // HEALTHCARE_CARD_LIVE is off, so the card can be checked first.
+    // Never run scheduled_actuals or send_actuals_email by hand.
+    PREVIEW_TO = "henry@getlivewire.com";
+    FAILURE_ALERT_TO = "henry@getlivewire.com";
+    FAILURE_ALERT_FROM = "henry@getlivewire.com";
+
+    try
+    {
+        // Same week logic as scheduled_actuals.dg.
+        today = zoho.currenttime.toDate();
+        lag_anchor = today.subDay(9);
+        week_end_date = lag_anchor.subDay(lag_anchor.getDayOfWeek() % 7);
+        week_start_date = week_end_date.subDay(6);
+        week_start_str = week_start_date.toString("yyyy-MM-dd");
+        week_end_str = week_end_date.toString("yyyy-MM-dd");
+        week_start_iso = week_start_str + "T00:00:00" + thisapp.eastern_offset(week_start_str);
+        week_end_iso = week_end_str + "T23:59:59" + thisapp.eastern_offset(week_end_str);
+
+        time_cards = thisapp.fetch_isolved_timecards(week_start_str, week_end_str);
+        result = thisapp.generate_actuals(week_start_iso, week_end_iso, time_cards);
+        result.put("preview_to", PREVIEW_TO);
+        thisapp.send_actuals_email(result);
+        info "Actuals preview sent to " + PREVIEW_TO + " for " + week_start_str + " to " + week_end_str + ".";
+    }
+    catch (e)
+    {
+        sendmail
+        [
+            from: FAILURE_ALERT_FROM
+            to: FAILURE_ALERT_TO
+            subject: "Utilization Actuals preview FAILED"
+            message: "The preview run errored. Trace:\n\n" + e.toString()
+        ];
+    }
+}

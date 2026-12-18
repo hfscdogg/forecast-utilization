@@ -1,0 +1,53 @@
+Map qbo_pl_collect(List rows, List account_ids)
+{
+    // Walks a QuickBooks Online report's Rows.Row list to any depth and
+    // returns account id -> that account's ColData list (label cell first,
+    // then one cell per report column). Used by healthcare_goal_block.dg.
+    // Python mirror: healthcare_goal.collect_accounts.
+    //
+    // QuickBooks nests rows: a Section has a Header, a Rows list and a
+    // Summary. A parent account with sub-accounts is a Section; its own
+    // postings arrive either in the Header's figures or as a Data row with
+    // the same id inside it (pipelines/qbo/reports.py in flywheel-warehouse
+    // handles both the same way). Data rows win over a Header because they
+    // always carry figures.
+    found = Map();
+    for each row in rows
+    {
+        r = row.toMap();
+        header = r.get("Header");
+        if(header != null)
+        {
+            hcols = header.get("ColData");
+            if(hcols != null && hcols.size() > 0)
+            {
+                hid = hcols.get(0).get("id");
+                if(hid != null && account_ids.contains(hid.toString()))
+                {
+                    found.put(hid.toString(), hcols);
+                }
+            }
+        }
+        dcols = r.get("ColData");
+        if(dcols != null && dcols.size() > 0)
+        {
+            did = dcols.get(0).get("id");
+            if(did != null && account_ids.contains(did.toString()))
+            {
+                found.put(did.toString(), dcols);
+            }
+        }
+        sub = r.get("Rows");
+        if(sub != null)
+        {
+            sub_rows = sub.get("Row");
+            if(sub_rows != null)
+            {
+                // Two statements: Creator rejects putAll() around a call.
+                child = thisapp.qbo_pl_collect(sub_rows, account_ids);
+                found.putAll(child);
+            }
+        }
+    }
+    return found;
+}
