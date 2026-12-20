@@ -41,9 +41,33 @@ Map nailed_it_score(List candidates)
 
     try
     {
+        // Up to SCORING_BATCH photos per API call (Henry 2026-12-20: score
+        // up to two photos from every job this week, about 40), so each
+        // call stays well inside Creator's invokeurl timeout. Scores are
+        // absolute (1-10 on the rubric), so batches rank together.
+        SCORING_BATCH = 20;
+        batches = List();
+        cur = List();
+        for each c in candidates
+        {
+            cur.add(c);
+            if(cur.size() >= SCORING_BATCH)
+            {
+                batches.add(cur);
+                cur = List();
+            }
+        }
+        if(cur.size() > 0)
+        {
+            batches.add(cur);
+        }
+        by_index = Map();
+        offset = 0;
+        for each batch in batches
+        {
         content = List();
         i = 1;
-        for each c in candidates
+        for each c in batch
         {
             label = "Photo " + i;
             label_bits = List();
@@ -158,15 +182,19 @@ Map nailed_it_score(List candidates)
             info "nailed_it_score: no photos in response: " + text;
             return fallback;
         }
-        by_index = Map();
+        // Photo numbers restart at 1 in each batch.
         for each p in photos
         {
-            by_index.put(p.get("index").toString(), p);
+            by_index.put((p.get("index").toLong() + offset).toString(), p);
+        }
+        offset = offset + batch.size();
         }
 
-        // Merge, drop disqualified, then insertion-sort by score desc.
-        // Strict ">" keeps newest-first order among equal scores.
-        ranked = List();
+        // Merge, drop disqualified, then order by score desc. Scores are
+        // whole numbers 1-10, so a bucket per score sorts in one pass
+        // (an insertion sort over 40 photos ran about 3,000 statements).
+        // Inside a score the original newest-first order is kept.
+        buckets = Map();
         i = 1;
         for each c in candidates
         {
@@ -186,24 +214,23 @@ Map nailed_it_score(List candidates)
                 r.put("score", score);
                 r.put("reason", s.get("reason"));
                 r.put("above_bar", score >= NAILED_IT_MIN_SCORE);
-                inserted = false;
-                new_ranked = List();
-                for each e in ranked
+                bucket = List();
+                if(buckets.containKey(score.toString()))
                 {
-                    if(!inserted && score > e.get("score"))
-                    {
-                        new_ranked.add(r);
-                        inserted = true;
-                    }
-                    new_ranked.add(e);
+                    bucket = buckets.get(score.toString());
                 }
-                if(!inserted)
-                {
-                    new_ranked.add(r);
-                }
-                ranked = new_ranked;
+                bucket.add(r);
+                buckets.put(score.toString(), bucket);
             }
             i = i + 1;
+        }
+        ranked = List();
+        for each sc in {10, 9, 8, 7, 6, 5, 4, 3, 2, 1}
+        {
+            if(buckets.containKey(sc.toString()))
+            {
+                ranked.addAll(buckets.get(sc.toString()));
+            }
         }
         out = Map();
         out.put("scored", true);

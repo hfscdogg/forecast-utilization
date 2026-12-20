@@ -203,32 +203,55 @@ def spread_by_group(items, group_of):
     return [item for _, _, item in sorted(ranked, key=lambda t: (t[0], t[1]))]
 
 
-# Photos kept per group (deal) before the spread: enough for the picker to
-# show six photos from a two-job week, and keeps the Deluge pass under
-# Creator's statement limit (Dec 20 2026 picker failure). Mirror:
-# PER_GROUP_KEEP in deluge/nailed_it_candidates.dg.
-PER_GROUP_KEEP = 3
+# Photos kept per group (deal) before the spread, its newest ones. Also
+# keeps the Deluge pass under Creator's statement limit (Dec 20 2026
+# picker failure). Mirror: PER_GROUP_KEEP in deluge/nailed_it_candidates.dg.
+PER_GROUP_KEEP = 2
+# This week's jobs come first (Henry 2026-12-20: the 20 newest jobs "might
+# not be the 20 best jobs"). Every job from the last RECENT_DAYS gets up to
+# PER_GROUP_KEEP photos; only a quiet week with fewer than MIN_JOBS jobs
+# reaches back into the rest of the 30-day window. Mirrors RECENT_DAYS and
+# MIN_JOBS in deluge/nailed_it_candidates.dg.
+RECENT_DAYS = 7
+MIN_JOBS = 20
+
+
+def _created(p):
+    c = p.get("createdTime")
+    return datetime.fromisoformat(c.replace("Z", "+00:00")) if c else None
 
 
 def select_candidates(photos, now, used_ids=(), limit=MAX_CANDIDATES):
     """Eligible photos, at most `limit`, each with parsed fields and a group.
 
-    Newest first, then spread across deals: one photo per deal in turn, so
-    a deal with many photos shares the list instead of filling it. Each
-    deal gives at most PER_GROUP_KEEP photos (its newest).
+    Two passes, newest first, mirroring the Deluge reader: pass one takes
+    the last RECENT_DAYS and stops once `limit` jobs have turned up; pass
+    two (older photos) runs only while fewer than MIN_JOBS jobs have turned
+    up and stops at MIN_JOBS. Each job keeps at most PER_GROUP_KEEP photos.
+    Then spread across deals: one photo per deal in turn, so a deal with
+    many photos shares the list instead of filling it.
     """
     eligible = [p for p in photos if is_candidate(p, now, used_ids)]
     eligible.sort(key=lambda p: p.get("createdTime") or "", reverse=True)
+    recent_cut = now - timedelta(days=RECENT_DAYS)
+    recent = [p for p in eligible if (_created(p) is None or _created(p) > recent_cut)]
+    older = [p for p in eligible if not (_created(p) is None or _created(p) > recent_cut)]
     items = []
     kept = {}
-    for p in eligible:
-        item = dict(p)
-        item["fields"] = photo_fields(p)
-        item["group"] = photo_group(p, item["fields"])
-        if kept.get(item["group"], 0) >= PER_GROUP_KEEP:
-            continue
-        kept[item["group"]] = kept.get(item["group"], 0) + 1
-        items.append(item)
+    for batch, job_cap in ((recent, limit), (older, MIN_JOBS)):
+        if batch is older and len(kept) >= MIN_JOBS:
+            break
+        for p in batch:
+            if len(kept) >= job_cap:
+                break
+            item = dict(p)
+            item["fields"] = photo_fields(p)
+            item["group"] = photo_group(p, item["fields"])
+            n = kept.get(item["group"], 0)
+            if n >= PER_GROUP_KEEP:
+                continue
+            kept[item["group"]] = n + 1
+            items.append(item)
     return spread_by_group(items, lambda c: c["group"])[:limit]
 
 
@@ -552,6 +575,16 @@ SCORING_SCHEMA = {
 def scoring_image_url(thumb_url):
     """Drive thumbnailLink at a size big enough to judge craftsmanship."""
     return (thumb_url or "").replace("=s220", "=s1600")
+
+
+SCORING_BATCH = 20
+
+
+def scoring_batches(candidates, size=SCORING_BATCH):
+    """Candidates split into the API calls nailed_it_score.dg makes (20
+    photos each, Henry 2026-12-20), so each call stays inside Creator's
+    invokeurl timeout. Photo numbers restart at 1 in each call."""
+    return [candidates[i:i + size] for i in range(0, len(candidates), size)]
 
 
 def build_scoring_request(candidates):

@@ -411,14 +411,12 @@ def _real_folder():
 
 def test_candidates_alternate_deals_newest_first_within_each():
     cands = select_candidates(_real_folder(), _SYNC_NOW, limit=6)
-    assert [c["group"] for c in cands] == ["Deal 32504", "Deal 32402"] * 3
+    # Each deal gives at most its two newest photos (PER_GROUP_KEEP, Dec 20
+    # 2026), so two deals give four.
+    assert [c["group"] for c in cands] == ["Deal 32504", "Deal 32402"] * 2
     assert [c["id"] for c in cands[:2]] == ["992019", "510040"]
-    # Each deal gives at most its three newest photos (PER_GROUP_KEEP), so
-    # the rest of Abbate's six never reach the list (Dec 20 2026: reading
-    # every photo blew Creator's statement limit).
     full = select_candidates(_real_folder(), _SYNC_NOW, limit=15)
-    assert len(full) == 6
-    assert [c["group"] for c in full] == ["Deal 32504", "Deal 32402"] * 3
+    assert len(full) == 4
 
 
 def test_group_falls_back_to_job_then_id():
@@ -482,16 +480,59 @@ def test_busy_week_still_scores_an_early_job():
     assert len({c["group"] for c in cands[:13]}) == 13  # one per job first
 
 
-def test_each_deal_gives_at_most_three_photos():
-    """Dec 20 2026: the Deluge candidates pass now keeps at most
-    PER_GROUP_KEEP photos per deal so a run stays under Creator's
-    statement limit. One busy deal plus one quiet one."""
+def test_each_deal_gives_at_most_two_photos():
+    """Dec 20 2026: each deal keeps its two newest photos (PER_GROUP_KEEP),
+    which also keeps the Deluge pass under Creator's statement limit."""
     now = datetime(2026, 12, 20, 21, 0, tzinfo=timezone.utc)
     busy = [_synced(f"2026-12-18_Deal40001_BusyClient_Crew_Job_{800000 + i}.jpg",
                     f"2026-12-18T{10 + i % 10:02d}:{i:02d}:00Z") for i in range(40)]
     quiet = [_synced("2026-12-17_Deal40002_QuietClient_Crew_Job_700001.jpg", "2026-12-17T12:00:00Z")]
     cands = select_candidates(busy + quiet, now, limit=20)
     groups = [c["group"] for c in cands]
-    assert groups.count("Deal 40001") == 3
-    assert groups.count("Deal 40002") == 1
-    assert groups[:2] == ["Deal 40001", "Deal 40002"]
+    assert groups == ["Deal 40001", "Deal 40002", "Deal 40001"]
+
+
+def _week_jobs(n_jobs, start_day, per_job=3):
+    photos = []
+    for j in range(n_jobs):
+        deal = 50000 + j
+        for k in range(per_job):
+            photos.append(_synced(
+                f"2026-12-{start_day:02d}_Deal{deal}_Client{deal}_Crew_Job_{deal * 10 + k}.jpg",
+                f"2026-12-{start_day:02d}T{(j % 12) + 8:02d}:{(j * 3 + k) % 60:02d}:00Z"))
+    return photos
+
+
+def test_every_job_this_week_gets_two_photos_scored():
+    """Henry 2026-12-20: the 20 newest jobs "might not be the 20 best
+    jobs". 25 jobs in the last week: all 25 reach scoring, each with its
+    two newest photos where room allows (40 photos in all)."""
+    now = datetime(2026, 12, 20, 21, 0, tzinfo=timezone.utc)
+    this_week = _week_jobs(25, 17)
+    older = _week_jobs(10, 5)  # Dec 5: outside the week, never needed
+    cands = select_candidates(this_week + older, now, limit=40)
+    groups = [c["group"] for c in cands]
+    assert len(cands) == 40
+    assert len(set(groups[:25])) == 25  # every job's newest photo first
+    assert all(g.startswith("Deal 500") and int(g.split()[1]) < 50025 for g in groups)
+    assert max(groups.count(g) for g in set(groups)) == 2
+
+
+def test_quiet_week_reaches_back_for_older_jobs():
+    """Fewer than MIN_JOBS jobs this week: older jobs in the 30-day window
+    fill in until 20 jobs have turned up."""
+    now = datetime(2026, 12, 20, 21, 0, tzinfo=timezone.utc)
+    this_week = _week_jobs(5, 18)
+    older = [_synced(f"2026-12-05_Deal{60000 + j}_Old{j}_Crew_Job_{700000 + j}.jpg",
+                     f"2026-12-05T{8 + j % 12:02d}:{j:02d}:00Z") for j in range(30)]
+    cands = select_candidates(this_week + older, now, limit=40)
+    groups = {c["group"] for c in cands}
+    assert len(groups) == 20
+    assert sum(1 for g in groups if g.startswith("Deal 600")) == 15
+
+
+def test_scoring_batches_of_twenty():
+    from nailed_it import scoring_batches
+    assert [len(b) for b in scoring_batches(list(range(40)))] == [20, 20]
+    assert [len(b) for b in scoring_batches(list(range(25)))] == [20, 5]
+    assert scoring_batches([]) == []

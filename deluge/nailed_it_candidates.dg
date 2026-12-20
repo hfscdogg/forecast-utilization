@@ -38,9 +38,8 @@ List nailed_it_candidates(int max_count)
     PHOTO_ROOT_FOLDER_IDS = {"143dzFkXWASz9EI2awBfGEWNjdrhEAqP5", "1EgXWaKto9U39GNwNNS7mCkZR0LpBhTFO"};
     PHOTO_MAX_AGE_DAYS = 30;
     // Deluge has no while loop: iterate a fixed page budget instead.
-    // Ten pages of 100 covers every photo in the window (about 570 in the
-    // 30 days before 2026-12-13). Reading normally stops much sooner, once
-    // max_count jobs have turned up (see below).
+    // Ten pages of 100 per pass covers every photo in the window (about
+    // 570 in the 30 days before 2026-12-13; about 150 in a week).
     PAGE_BUDGET = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     // Interim source (Henry 2026-11-04: "grab some finished photos from
     // our website to use for now") until the Zoho CRM photo sync lands.
@@ -71,6 +70,16 @@ List nailed_it_candidates(int max_count)
     }
 
     cutoff = zoho.currenttime.subDay(PHOTO_MAX_AGE_DAYS).toString("yyyy-MM-dd'T'HH:mm:ss");
+    // This week's jobs come first (Henry 2026-12-20: the 20 newest jobs
+    // "might not be the 20 best jobs"). Pass one reads every photo from
+    // the last RECENT_DAYS and keeps up to PER_GROUP_KEEP from each job,
+    // so every job this week gets its two newest photos scored (up to
+    // max_count photos in all). Pass two, only in a quiet week with fewer
+    // than MIN_JOBS jobs, reaches back into the rest of the 30-day window
+    // until MIN_JOBS jobs have turned up.
+    RECENT_DAYS = 7;
+    MIN_JOBS = 20;
+    recent_cutoff = zoho.currenttime.subDay(RECENT_DAYS).toString("yyyy-MM-dd'T'HH:mm:ss");
 
     // Creator caps the statements one run may execute (about 5,000). The
     // Dec 15 version ran about 20 statements for every photo in the
@@ -82,16 +91,12 @@ List nailed_it_candidates(int max_count)
     //     key_full. Only a photo whose key is not yet full gets the
     //     closer look (used check, group, Brand Library description).
     //   - Each group keeps at most PER_GROUP_KEEP photos (its newest
-    //     three), enough for the picker to show six photos from a two-job
-    //     week. Photos past that in a group take the two-statement path.
-    //   - Reading stops once max_count groups have their newest photo:
-    //     round one of the spread then fills the list on its own, so
-    //     nothing later can change the result.
-    // Same candidates in the same order as before, except that a group
-    // gives at most three photos (only matters in a week with fewer than
-    // max_count / 3 jobs; the website photos fill any places left).
-    // Mirror: nailed_it.select_candidates with PER_GROUP_KEEP.
-    PER_GROUP_KEEP = 3;
+    //     two). Photos past that in a group take the two-statement path.
+    //   - Reading stops once max_count groups have their newest photo
+    //     (pass one) or MIN_JOBS groups have turned up (pass two).
+    // Mirror: nailed_it.select_candidates (PER_GROUP_KEEP, RECENT_DAYS,
+    // MIN_JOBS).
+    PER_GROUP_KEEP = 2;
     SYNC_KEY_RE = "^[0-9]{4}-[0-9]{2}-[0-9]{2}_(Deal[A-Za-z0-9]+)_([A-Za-z0-9-]*)_[A-Za-z0-9-]*(_[A-Za-z0-9-]*)?_[A-Za-z0-9]+[.][A-Za-z0-9]+$";
     pool = List();
     group_counts = Map();
@@ -133,7 +138,25 @@ List nailed_it_candidates(int max_count)
         }
     }
     parent_clause = parent_clause.subString(0, parent_clause.length() - 4);
-    q = "(" + parent_clause + ") and trashed = false and mimeType contains 'image/' and createdTime > '" + cutoff + "'";
+    base_q = "(" + parent_clause + ") and trashed = false and mimeType contains 'image/'";
+    for each pass_no in {1, 2}
+    {
+    // Pass one: the last RECENT_DAYS, up to max_count jobs. Pass two:
+    // older photos in the 30-day window, only while fewer than MIN_JOBS
+    // jobs have turned up.
+    job_cap = max_count;
+    q = base_q + " and createdTime > '" + recent_cutoff + "'";
+    keep_going = true;
+    if(pass_no == 2)
+    {
+        job_cap = MIN_JOBS;
+        q = base_q + " and createdTime > '" + cutoff + "' and createdTime <= '" + recent_cutoff + "'";
+        if(groups_found >= MIN_JOBS)
+        {
+            keep_going = false;
+        }
+    }
+    page_token = "";
     for each pg in PAGE_BUDGET
     {
         if(keep_going)
@@ -297,7 +320,7 @@ List nailed_it_candidates(int max_count)
                                     if(group_rank == 0)
                                     {
                                         groups_found = groups_found + 1;
-                                        if(groups_found >= max_count)
+                                        if(groups_found >= job_cap)
                                         {
                                             keep_going = false;
                                         }
@@ -324,16 +347,17 @@ List nailed_it_candidates(int max_count)
         }
     }
     }
+    }
     catch (drive_err)
     {
         info "nailed_it_candidates: Drive library skipped: " + drive_err;
     }
 
     // Spread by deal: each deal's newest photo first (newest deal first),
-    // then each deal's second newest, then its third. The pool is already
-    // newest first and holds at most PER_GROUP_KEEP (3) photos per deal,
-    // so one pass per round does it.
-    for each round_no in {0, 1, 2}
+    // then each deal's second newest. The pool is already newest first and
+    // holds at most PER_GROUP_KEEP (2) photos per deal, so one pass per
+    // round does it.
+    for each round_no in {0, 1}
     {
         for each p in pool
         {

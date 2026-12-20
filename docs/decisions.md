@@ -1461,3 +1461,24 @@ mirror: `PER_GROUP_KEEP` in `nailed_it.py` and a new test.
 
 To go live, paste `nailed_it_candidates` into Creator. Nothing else
 changes; the Monday and Thursday schedules stay as they are.
+
+Later the same day (Henry, on a call: the 20 newest jobs "might not be the
+20 best jobs"). The picker only ever scored each of the 20 newest jobs'
+newest photo, about the last six days, before and after the fix above. Now:
+- `nailed_it_candidates.dg`: pass one reads every photo from the last
+  RECENT_DAYS (7) and keeps up to PER_GROUP_KEEP (now 2) from every job,
+  stopping only at max_count jobs. Pass two reaches back into the rest of
+  the 30-day window only while fewer than MIN_JOBS (20) jobs have turned up.
+- `scheduled_photo_picker.dg`: POOL_SIZE 20 to 40, so every job this week
+  gets its two newest photos scored (one each first if there are more than
+  20 jobs). `NAILED_IT_SCORING_POOL` in config.dg matches.
+- `nailed_it_score.dg`: scores in calls of 20 photos, so each stays inside
+  Creator's invokeurl timeout, and sorts by score with one bucket per score
+  instead of an insertion sort (about 3,000 statements at 40 photos).
+- A new pick still replaces the earlier pick for the same Monday
+  (`pick_nailed_photo` deletes the old "Picked" record).
+Python mirror: RECENT_DAYS, MIN_JOBS, PER_GROUP_KEEP 2, scoring_batches;
+tests added.
+
+To go live, paste `nailed_it_candidates`, `nailed_it_score` and
+`scheduled_photo_picker` into Creator.
