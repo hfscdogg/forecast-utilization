@@ -1482,3 +1482,7 @@ tests added.
 
 To go live, paste `nailed_it_candidates`, `nailed_it_score` and
 `scheduled_photo_picker` into Creator.
+- First run with a pool of 40 (Dec 20, 4:38 PM): website photos filled the
+  places left after this week's job photos, and a stock boardroom shot from
+  getlivewire.com scored 9/10 and topped the email. Website photos now only
+  top the list up to MIN_JOBS (20), as before.

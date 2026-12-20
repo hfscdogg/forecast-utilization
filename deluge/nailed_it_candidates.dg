@@ -439,9 +439,12 @@ List nailed_it_candidates(int max_count)
         }
     }
 
+    // Website photos only top the list up to MIN_JOBS (20), as they did
+    // when the pool was 20. With a pool of 40 they filled the gap left by a
+    // normal week and a stock boardroom shot scored highest (Dec 20 2026).
     for each w in WEBSITE_PHOTOS
     {
-        if(candidates.size() < max_count && !used_ids.contains(w.get("url")))
+        if(candidates.size() < MIN_JOBS && !used_ids.contains(w.get("url")))
         {
             c = Map();
             c.put("id", w.get("url"));

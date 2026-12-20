@@ -322,7 +322,11 @@ WEBSITE_PHOTOS = [
 
 
 def website_candidates(used_ids=()):
-    """Unused website photos in candidate shape (fields already parsed)."""
+    """Unused website photos in candidate shape (fields already parsed).
+
+    The Deluge reader adds them only while it has fewer than MIN_JOBS
+    candidates (Dec 20 2026), so a normal week is all job photos.
+    """
     used = set(used_ids)
     out = []
     for url, job, installed in WEBSITE_PHOTOS:
