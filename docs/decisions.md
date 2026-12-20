@@ -1434,3 +1434,55 @@ Security Monitoring Expenses and the Parasol expense are left out.
   refresh them when prices change.
 - Python mirror: `healthcare_goal.py`, tests in
   `tests/test_healthcare_goal.py`.
+
+## 2026-12-20: Nailed It picker hit Creator's statement limit
+
+The Sunday Dec 20 4 PM picker run failed: "Error at line : 274, Number of
+statement execution limit exceed". Line 274 of `nailed_it_candidates.dg`
+was the end of the per-photo loop. The Dec 15 change read every photo in
+the 30-day window (about 600) and still ran about 20 statements on each,
+which is past Creator's cap of about 5,000 per run. The spread after it
+also looped the pool inside a loop over the pool.
+
+`nailed_it_candidates.dg` now:
+- turns each file name into a short key (deal, client and job for a CRM
+  sync file; the file name otherwise) with one regex rewrite, and skips the
+  photo on that key alone once its key is full. Most photos cost two
+  statements.
+- keeps at most PER_GROUP_KEEP (3) photos per deal, the newest ones.
+- stops reading Drive once max_count (20) deals have their newest photo,
+  since nothing later can change round one of the spread.
+- spreads with one pass per round (three rounds) instead of a pool x pool
+  loop.
+
+Same candidates in the same order as before, except a deal gives at most
+three photos (only matters in a week with fewer than seven jobs). Python
+mirror: `PER_GROUP_KEEP` in `nailed_it.py` and a new test.
+
+To go live, paste `nailed_it_candidates` into Creator. Nothing else
+changes; the Monday and Thursday schedules stay as they are.
+
+Later the same day (Henry, on a call: the 20 newest jobs "might not be the
+20 best jobs"). The picker only ever scored each of the 20 newest jobs'
+newest photo, about the last six days, before and after the fix above. Now:
+- `nailed_it_candidates.dg`: pass one reads every photo from the last
+  RECENT_DAYS (7) and keeps up to PER_GROUP_KEEP (now 2) from every job,
+  stopping only at max_count jobs. Pass two reaches back into the rest of
+  the 30-day window only while fewer than MIN_JOBS (20) jobs have turned up.
+- `scheduled_photo_picker.dg`: POOL_SIZE 20 to 40, so every job this week
+  gets its two newest photos scored (one each first if there are more than
+  20 jobs). `NAILED_IT_SCORING_POOL` in config.dg matches.
+- `nailed_it_score.dg`: scores in calls of 20 photos, so each stays inside
+  Creator's invokeurl timeout, and sorts by score with one bucket per score
+  instead of an insertion sort (about 3,000 statements at 40 photos).
+- A new pick still replaces the earlier pick for the same Monday
+  (`pick_nailed_photo` deletes the old "Picked" record).
+Python mirror: RECENT_DAYS, MIN_JOBS, PER_GROUP_KEEP 2, scoring_batches;
+tests added.
+
+To go live, paste `nailed_it_candidates`, `nailed_it_score` and
+`scheduled_photo_picker` into Creator.
+- First run with a pool of 40 (Dec 20, 4:38 PM): website photos filled the
+  places left after this week's job photos, and a stock boardroom shot from
+  getlivewire.com scored 9/10 and topped the email. Website photos now only
+  top the list up to MIN_JOBS (20), as before.
