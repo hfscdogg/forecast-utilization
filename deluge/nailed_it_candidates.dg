@@ -39,7 +39,8 @@ List nailed_it_candidates(int max_count)
     PHOTO_MAX_AGE_DAYS = 30;
     // Deluge has no while loop: iterate a fixed page budget instead.
     // Ten pages of 100 covers every photo in the window (about 570 in the
-    // 30 days before 2026-12-13), so the spread below sees every job.
+    // 30 days before 2026-12-13). Reading normally stops much sooner, once
+    // max_count jobs have turned up (see below).
     PAGE_BUDGET = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     // Interim source (Henry 2026-11-04: "grab some finished photos from
     // our website to use for now") until the Zoho CRM photo sync lands.
@@ -71,15 +72,31 @@ List nailed_it_candidates(int max_count)
 
     cutoff = zoho.currenttime.subDay(PHOTO_MAX_AGE_DAYS).toString("yyyy-MM-dd'T'HH:mm:ss");
 
-    // Every eligible photo in the window, newest first, before spreading
-    // by deal. This used to stop at the newest max_count * 4 photos (60),
-    // so in a busy week an earlier job never reached the spread: on
-    // 2026-12-13, 69 newer photos from 12 other jobs pushed out all seven
-    // Kashouty photos from Dec 8 (Henry 2026-12-15). Reading the whole
-    // window lets the spread put each job's newest photo in, newest job
-    // first, so every job from the week gets scored.
+    // Creator caps the statements one run may execute (about 5,000). The
+    // Dec 15 version ran about 20 statements for every photo in the
+    // 30-day window (about 600), and the Dec 20 run stopped with "Number
+    // of statement execution limit exceed" at the end of that loop. Now:
+    //   - Most photos cost two statements: one regex rewrite of the file
+    //     name into a short key (deal_client_job for a CRM sync file, the
+    //     file name itself otherwise) and one lookup of that key in
+    //     key_full. Only a photo whose key is not yet full gets the
+    //     closer look (used check, group, Brand Library description).
+    //   - Each group keeps at most PER_GROUP_KEEP photos (its newest
+    //     three), enough for the picker to show six photos from a two-job
+    //     week. Photos past that in a group take the two-statement path.
+    //   - Reading stops once max_count groups have their newest photo:
+    //     round one of the spread then fills the list on its own, so
+    //     nothing later can change the result.
+    // Same candidates in the same order as before, except that a group
+    // gives at most three photos (only matters in a week with fewer than
+    // max_count / 3 jobs; the website photos fill any places left).
+    // Mirror: nailed_it.select_candidates with PER_GROUP_KEEP.
+    PER_GROUP_KEEP = 3;
+    SYNC_KEY_RE = "^[0-9]{4}-[0-9]{2}-[0-9]{2}_(Deal[A-Za-z0-9]+)_([A-Za-z0-9-]*)_[A-Za-z0-9-]*(_[A-Za-z0-9-]*)?_[A-Za-z0-9]+[.][A-Za-z0-9]+$";
     pool = List();
     group_counts = Map();
+    key_full = Map();
+    groups_found = 0;
     picked = List();
     candidates = List();
     page_token = "";
@@ -144,131 +161,153 @@ List nailed_it_candidates(int max_count)
             {
                 for each f in files
                 {
-                    if(!used_ids.contains(f.get("id")))
+                    // Cheap path, run for every photo: two statements.
+                    // CRM sync file (deluge/crm/copyMeetingPhotosToDrive.dg):
+                    //   YYYY-MM-DD_Deal32504_NickAbbate_AndreSmith-ThomasPayne_Frame-TV_a1b2c3.jpg
+                    // becomes "Deal32504_NickAbbate_Frame-TV" (the 5-segment
+                    // form without a job gives "Deal32504_NickAbbate").
+                    // Any other name does not match and stays as it is.
+                    // No \\d or \\. here: Deluge passes backslashes through verbatim.
+                    short_key = ("" + f.get("name")).replaceAll(SYNC_KEY_RE, "$1_$2$3");
+                    if(keep_going && !key_full.containKey(short_key))
                     {
-                        // Every photo in the window passes through here, so
-                        // this stays cheap: Creator caps the statements one
-                        // run may execute. A CRM sync file only needs its
-                        // deal for the spread; its full name parse waits
-                        // until the spread has picked it (see the build
-                        // loop below). Brand Library files are few and are
-                        // parsed in full here.
-                        fname = f.get("name");
-                        if(fname == null)
+                        fid = f.get("id");
+                        fname = "" + f.get("name");
+                        if(!used_ids.contains(fid))
                         {
-                            fname = "";
-                        }
-                        group_key = "";
-                        keep = false;
-                        entry = Map();
-                        // CRM sync file (deluge/crm/copyMeetingPhotosToDrive.dg):
-                        //   YYYY-MM-DD_Deal32504_NickAbbate_AndreSmith-ThomasPayne_Frame-TV_a1b2c3.jpg
-                        // Crew members joined by "-" (spaces dropped inside a name),
-                        // job words joined by "-". The 5-segment form without a job
-                        // is accepted too. Mirrors parse_sync_filename in nailed_it.py.
-                        // No \\d or \\. here: Deluge passes backslashes through verbatim.
-                        if(fname.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}_Deal[A-Za-z0-9]+_[A-Za-z0-9-]*_[A-Za-z0-9-]*(_[A-Za-z0-9-]*)?_[A-Za-z0-9]+[.][A-Za-z0-9]+$"))
-                        {
-                            name_parts = fname.toList("_");
-                            group_key = name_parts.get(1);
-                            if(group_key == "DealUnknown")
+                            group_key = "";
+                            entry = Map();
+                            if(short_key != fname)
                             {
-                                // No deal: group by the client, or by the job
-                                // when the client is unknown or TBD, the same
-                                // job_name the full parse would give.
-                                group_key = name_parts.get(2);
-                                if(group_key == "UnknownClient" || group_key.toUpperCase() == "TBD")
+                                // CRM sync file: grouped by its deal. With no
+                                // deal, by the client, or by the job when the
+                                // client is unknown or TBD, the same job_name
+                                // the full parse gives. Mirrors
+                                // parse_sync_filename in nailed_it.py.
+                                group_key = short_key.getPrefix("_");
+                                if(group_key == "DealUnknown")
                                 {
-                                    group_key = "";
-                                    if(name_parts.size() >= 6)
+                                    name_parts = fname.toList("_");
+                                    group_key = name_parts.get(2);
+                                    if(group_key == "UnknownClient" || group_key.toUpperCase() == "TBD")
                                     {
-                                        group_key = name_parts.get(4);
+                                        group_key = "";
+                                        if(name_parts.size() >= 6)
+                                        {
+                                            group_key = name_parts.get(4);
+                                        }
                                     }
                                 }
-                            }
-                            entry.put("sync_file", f);
-                            keep = true;
-                        }
-                        else
-                        {
-                            desc = f.get("description");
-                            if(desc == null)
-                            {
-                                desc = "";
-                            }
-                            job = "";
-                            event_name = "";
-                            sent_by = "";
-                            installed = "";
-                            stage = "";
-                            consent = "";
-                            for each raw in desc.toList("\n")
-                            {
-                                line = raw.trim();
-                                // Longest labels first so "Job or event name" is
-                                // not swallowed by "Job:".
-                                if(line.startsWith("Is the customer OK with us sharing these?"))
+                                if(group_key == "")
                                 {
-                                    consent = line.subString(41, line.length()).trim();
+                                    group_key = fid;
                                 }
-                                else if(line.startsWith("What did we install?"))
-                                {
-                                    installed = line.subString(20, line.length()).trim();
-                                }
-                                else if(line.startsWith("Where is the job at?"))
-                                {
-                                    stage = line.subString(20, line.length()).trim();
-                                }
-                                else if(line.startsWith("Job or event name"))
-                                {
-                                    event_name = line.subString(17, line.length()).trim();
-                                }
-                                else if(line.startsWith("Sent by:"))
-                                {
-                                    sent_by = line.subString(8, line.length()).trim();
-                                }
-                                else if(line.startsWith("Job:"))
-                                {
-                                    job = line.subString(4, line.length()).trim();
-                                }
+                                entry.put("sync_file", f);
                             }
-                            job_name = event_name;
-                            if(job_name == "" && job.toLowerCase() != "job" && job.toLowerCase() != "event")
+                            else
                             {
-                                job_name = job;
+                                // Brand Library upload: eligible only when its
+                                // description says Finished and the customer
+                                // OK'd sharing. Its key is its own file name,
+                                // so it is read here once.
+                                desc = f.get("description");
+                                if(desc == null)
+                                {
+                                    desc = "";
+                                }
+                                job = "";
+                                event_name = "";
+                                sent_by = "";
+                                installed = "";
+                                stage = "";
+                                consent = "";
+                                for each raw in desc.toList("\n")
+                                {
+                                    line = raw.trim();
+                                    // Longest labels first so "Job or event name" is
+                                    // not swallowed by "Job:".
+                                    if(line.startsWith("Is the customer OK with us sharing these?"))
+                                    {
+                                        consent = line.subString(41, line.length()).trim();
+                                    }
+                                    else if(line.startsWith("What did we install?"))
+                                    {
+                                        installed = line.subString(20, line.length()).trim();
+                                    }
+                                    else if(line.startsWith("Where is the job at?"))
+                                    {
+                                        stage = line.subString(20, line.length()).trim();
+                                    }
+                                    else if(line.startsWith("Job or event name"))
+                                    {
+                                        event_name = line.subString(17, line.length()).trim();
+                                    }
+                                    else if(line.startsWith("Sent by:"))
+                                    {
+                                        sent_by = line.subString(8, line.length()).trim();
+                                    }
+                                    else if(line.startsWith("Job:"))
+                                    {
+                                        job = line.subString(4, line.length()).trim();
+                                    }
+                                }
+                                job_name = event_name;
+                                if(job_name == "" && job.toLowerCase() != "job" && job.toLowerCase() != "event")
+                                {
+                                    job_name = job;
+                                }
+                                if(stage.toLowerCase().startsWith("finished") && consent.toLowerCase().startsWith("yes"))
+                                {
+                                    entry.put("id", fid);
+                                    entry.put("name", fname);
+                                    entry.put("job_name", job_name);
+                                    entry.put("sent_by", sent_by);
+                                    entry.put("installed", installed);
+                                    entry.put("created", f.get("createdTime"));
+                                    entry.put("view_url", f.get("webViewLink"));
+                                    entry.put("thumb_url", f.get("thumbnailLink"));
+                                    entry.put("img_meta", f.get("imageMediaMetadata"));
+                                    group_key = job_name;
+                                    if(group_key == "")
+                                    {
+                                        group_key = fid;
+                                    }
+                                }
+                                else
+                                {
+                                    // Not eligible: never look at it again.
+                                    key_full.put(short_key, true);
+                                }
                             }
-                            if(stage.toLowerCase().startsWith("finished") && consent.toLowerCase().startsWith("yes"))
+                            if(group_key != "")
                             {
-                                entry.put("id", f.get("id"));
-                                entry.put("name", f.get("name"));
-                                entry.put("job_name", job_name);
-                                entry.put("sent_by", sent_by);
-                                entry.put("installed", installed);
-                                entry.put("created", f.get("createdTime"));
-                                entry.put("view_url", f.get("webViewLink"));
-                                entry.put("thumb_url", f.get("thumbnailLink"));
-                                entry.put("img_meta", f.get("imageMediaMetadata"));
-                                group_key = job_name;
-                                keep = true;
+                                // Group by deal, else by job name, else the
+                                // photo stands alone. Mirror: nailed_it.photo_group.
+                                group_rank = 0;
+                                if(group_counts.containKey(group_key))
+                                {
+                                    group_rank = group_counts.get(group_key);
+                                }
+                                if(group_rank < PER_GROUP_KEEP)
+                                {
+                                    group_counts.put(group_key, group_rank + 1);
+                                    entry.put("group", group_key);
+                                    entry.put("group_rank", group_rank);
+                                    pool.add(entry);
+                                    if(group_rank == 0)
+                                    {
+                                        groups_found = groups_found + 1;
+                                        if(groups_found >= max_count)
+                                        {
+                                            keep_going = false;
+                                        }
+                                    }
+                                }
+                                if(group_rank + 1 >= PER_GROUP_KEEP)
+                                {
+                                    key_full.put(short_key, true);
+                                }
                             }
-                        }
-                        if(keep)
-                        {
-                            // Group by deal, else by job name, else the photo
-                            // stands alone. Mirror: nailed_it.photo_group.
-                            if(group_key == "")
-                            {
-                                group_key = f.get("id");
-                            }
-                            group_rank = 0;
-                            if(group_counts.containKey(group_key))
-                            {
-                                group_rank = group_counts.get(group_key);
-                            }
-                            group_counts.put(group_key, group_rank + 1);
-                            entry.put("group", group_key);
-                            entry.put("group_rank", group_rank);
-                            pool.add(entry);
                         }
                     }
                 }
@@ -290,24 +329,19 @@ List nailed_it_candidates(int max_count)
         info "nailed_it_candidates: Drive library skipped: " + drive_err;
     }
 
-    // Spread by deal: round 0 takes each deal's newest photo, round 1 each
-    // deal's second, and so on, keeping newest-first order inside a round.
-    // No while loop in Deluge, so the pool itself serves as the round
-    // counter (there are never more rounds than photos).
-    round_no = 0;
-    for each unused_round in pool
+    // Spread by deal: each deal's newest photo first (newest deal first),
+    // then each deal's second newest, then its third. The pool is already
+    // newest first and holds at most PER_GROUP_KEEP (3) photos per deal,
+    // so one pass per round does it.
+    for each round_no in {0, 1, 2}
     {
-        if(picked.size() < max_count)
+        for each p in pool
         {
-            for each p in pool
+            if(picked.size() < max_count && p.get("group_rank") == round_no)
             {
-                if(picked.size() < max_count && p.get("group_rank") == round_no)
-                {
-                    picked.add(p);
-                }
+                picked.add(p);
             }
         }
-        round_no = round_no + 1;
     }
 
     // Full parse of the picked CRM sync files, which gives the client

@@ -1434,3 +1434,30 @@ Security Monitoring Expenses and the Parasol expense are left out.
   refresh them when prices change.
 - Python mirror: `healthcare_goal.py`, tests in
   `tests/test_healthcare_goal.py`.
+
+## 2026-12-20: Nailed It picker hit Creator's statement limit
+
+The Sunday Dec 20 4 PM picker run failed: "Error at line : 274, Number of
+statement execution limit exceed". Line 274 of `nailed_it_candidates.dg`
+was the end of the per-photo loop. The Dec 15 change read every photo in
+the 30-day window (about 600) and still ran about 20 statements on each,
+which is past Creator's cap of about 5,000 per run. The spread after it
+also looped the pool inside a loop over the pool.
+
+`nailed_it_candidates.dg` now:
+- turns each file name into a short key (deal, client and job for a CRM
+  sync file; the file name otherwise) with one regex rewrite, and skips the
+  photo on that key alone once its key is full. Most photos cost two
+  statements.
+- keeps at most PER_GROUP_KEEP (3) photos per deal, the newest ones.
+- stops reading Drive once max_count (20) deals have their newest photo,
+  since nothing later can change round one of the spread.
+- spreads with one pass per round (three rounds) instead of a pool x pool
+  loop.
+
+Same candidates in the same order as before, except a deal gives at most
+three photos (only matters in a week with fewer than seven jobs). Python
+mirror: `PER_GROUP_KEEP` in `nailed_it.py` and a new test.
+
+To go live, paste `nailed_it_candidates` into Creator. Nothing else
+changes; the Monday and Thursday schedules stay as they are.

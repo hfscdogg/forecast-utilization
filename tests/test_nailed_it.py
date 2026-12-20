@@ -413,9 +413,12 @@ def test_candidates_alternate_deals_newest_first_within_each():
     cands = select_candidates(_real_folder(), _SYNC_NOW, limit=6)
     assert [c["group"] for c in cands] == ["Deal 32504", "Deal 32402"] * 3
     assert [c["id"] for c in cands[:2]] == ["992019", "510040"]
+    # Each deal gives at most its three newest photos (PER_GROUP_KEEP), so
+    # the rest of Abbate's six never reach the list (Dec 20 2026: reading
+    # every photo blew Creator's statement limit).
     full = select_candidates(_real_folder(), _SYNC_NOW, limit=15)
-    assert len(full) == 11
-    assert [c["group"] for c in full[-1:]] == ["Deal 32504"]  # the leftover sixth Abbate photo
+    assert len(full) == 6
+    assert [c["group"] for c in full] == ["Deal 32504", "Deal 32402"] * 3
 
 
 def test_group_falls_back_to_job_then_id():
@@ -477,3 +480,18 @@ def test_busy_week_still_scores_an_early_job():
     cands = select_candidates(newer + kashouty, now, limit=20)
     assert "Deal 32629" in [c["group"] for c in cands[:13]]
     assert len({c["group"] for c in cands[:13]}) == 13  # one per job first
+
+
+def test_each_deal_gives_at_most_three_photos():
+    """Dec 20 2026: the Deluge candidates pass now keeps at most
+    PER_GROUP_KEEP photos per deal so a run stays under Creator's
+    statement limit. One busy deal plus one quiet one."""
+    now = datetime(2026, 12, 20, 21, 0, tzinfo=timezone.utc)
+    busy = [_synced(f"2026-12-18_Deal40001_BusyClient_Crew_Job_{800000 + i}.jpg",
+                    f"2026-12-18T{10 + i % 10:02d}:{i:02d}:00Z") for i in range(40)]
+    quiet = [_synced("2026-12-17_Deal40002_QuietClient_Crew_Job_700001.jpg", "2026-12-17T12:00:00Z")]
+    cands = select_candidates(busy + quiet, now, limit=20)
+    groups = [c["group"] for c in cands]
+    assert groups.count("Deal 40001") == 3
+    assert groups.count("Deal 40002") == 1
+    assert groups[:2] == ["Deal 40001", "Deal 40002"]

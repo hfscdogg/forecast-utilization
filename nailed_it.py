@@ -203,19 +203,31 @@ def spread_by_group(items, group_of):
     return [item for _, _, item in sorted(ranked, key=lambda t: (t[0], t[1]))]
 
 
+# Photos kept per group (deal) before the spread: enough for the picker to
+# show six photos from a two-job week, and keeps the Deluge pass under
+# Creator's statement limit (Dec 20 2026 picker failure). Mirror:
+# PER_GROUP_KEEP in deluge/nailed_it_candidates.dg.
+PER_GROUP_KEEP = 3
+
+
 def select_candidates(photos, now, used_ids=(), limit=MAX_CANDIDATES):
     """Eligible photos, at most `limit`, each with parsed fields and a group.
 
     Newest first, then spread across deals: one photo per deal in turn, so
-    a deal with many photos shares the list instead of filling it.
+    a deal with many photos shares the list instead of filling it. Each
+    deal gives at most PER_GROUP_KEEP photos (its newest).
     """
     eligible = [p for p in photos if is_candidate(p, now, used_ids)]
     eligible.sort(key=lambda p: p.get("createdTime") or "", reverse=True)
     items = []
+    kept = {}
     for p in eligible:
         item = dict(p)
         item["fields"] = photo_fields(p)
         item["group"] = photo_group(p, item["fields"])
+        if kept.get(item["group"], 0) >= PER_GROUP_KEEP:
+            continue
+        kept[item["group"]] = kept.get(item["group"], 0) + 1
         items.append(item)
     return spread_by_group(items, lambda c: c["group"])[:limit]
 
