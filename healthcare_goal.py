@@ -6,7 +6,9 @@ Henry 2026-12-16: Livewire covers 50% of employee only healthcare today and
 steps up to 70% when monthly recurring revenue reaches $49,000 (Dec 1
 Strategic Planning notes). Henry 2026-12-18: QuickBooks is the source of
 truth. Recurring revenue is Stacy's P&L definition: Invision Monitoring
-Income plus Security Monitoring Income, less Security Discounts (accrual).
+Income plus Security Monitoring Income (accrual). Stacy 2026-12-21: that is
+the usual RMR, before Security Discounts, which book a whole multi-year
+discount in the month invoiced; discounts are read but left out.
 
 Nothing here runs in Creator; it pins the math the Deluge must match.
 """
@@ -18,6 +20,7 @@ ACCT_INVISION = "242"
 ACCT_SECURITY = "245"
 ACCT_SECURITY_DISCOUNTS = "246"
 ACCOUNTS = (ACCT_INVISION, ACCT_SECURITY, ACCT_SECURITY_DISCOUNTS)
+RMR_ACCOUNTS = (ACCT_INVISION, ACCT_SECURITY)
 
 CLOSE_LAG_DAYS = 15
 TARGET_RMR = 49000
@@ -67,7 +70,7 @@ def _cell(cells, col):
 def rmr_by_column(report):
     """{1: prior month RMR, 2: closed month RMR} from the two-month P&L."""
     found = collect_accounts((report.get("Rows") or {}).get("Row"))
-    return {col: round(sum(_cell(found.get(a), col) for a in ACCOUNTS), 2)
+    return {col: round(sum(_cell(found.get(a), col) for a in RMR_ACCOUNTS), 2)
             for col in (1, 2)}
 
 

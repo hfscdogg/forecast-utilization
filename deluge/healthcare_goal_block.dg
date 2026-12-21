@@ -163,7 +163,7 @@ String healthcare_goal_block()
                 "<td width='33%' style='" + cell_div + "'><p style='" + big + "'>" + plans_sec + "</p><p style='" + stat_label + "'>If all security</p><p style='margin:3px 0 0;font-size:11px;line-height:14px;color:" + TEXT_SECONDARY + ";'>$" + AVG_PLAN_SECURITY.round(0).toLong() + " average plan</p></td>" +
                 "</tr></table>";
         }
-        block = block + "<p style='margin:12px 0 0;font-size:11px;line-height:14px;color:" + TEXT_SECONDARY + ";'>Monthly recurring revenue from QuickBooks for " + d.get("month_label") + ": Invision and security monitoring income, less security discounts. Plans a week assume no cancellations over the " + weeks_disp + " weeks left. Every subscription we add gets us closer.</p>" +
+        block = block + "<p style='margin:12px 0 0;font-size:11px;line-height:14px;color:" + TEXT_SECONDARY + ";'>Monthly recurring revenue from QuickBooks for " + d.get("month_label") + ": Invision and security monitoring income, before security discounts. Plans a week assume no cancellations over the " + weeks_disp + " weeks left. Every subscription we add gets us closer.</p>" +
             "</td></tr></table>";
     }
     catch (hc_err)

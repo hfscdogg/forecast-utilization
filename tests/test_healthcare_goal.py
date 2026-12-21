@@ -29,12 +29,12 @@ def _pl(nov, oct_):
     }]}}
 
 
-def test_rmr_is_invision_plus_security_less_discounts():
+def test_rmr_is_invision_plus_security_before_discounts():
     report = _pl(("10000.50", "30000.25", "-4000.00"), ("11000.00", "30500.00", "-4100.00"))
     by_col = hg.rmr_by_column(report)
-    assert by_col[2] == 36000.75
-    assert by_col[1] == 37400.0
-    assert round(by_col[2] - by_col[1], 2) == -1399.25
+    assert by_col[2] == 40000.75
+    assert by_col[1] == 41500.0
+    assert round(by_col[2] - by_col[1], 2) == -1499.25
 
 
 def test_expenses_and_other_accounts_are_left_out():

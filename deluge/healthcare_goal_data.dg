@@ -74,9 +74,13 @@ Map healthcare_goal_data()
     out.put("invision", closed_vals.get(ACCT_INVISION));
     out.put("security", closed_vals.get(ACCT_SECURITY));
     out.put("security_discounts", closed_vals.get(ACCT_SECURITY_DISCOUNTS));
-    // Discounts post as negative figures, so adding them subtracts them.
-    rmr = closed_vals.get(ACCT_INVISION) + closed_vals.get(ACCT_SECURITY) + closed_vals.get(ACCT_SECURITY_DISCOUNTS);
-    prior_rmr = prior_vals.get(ACCT_INVISION) + prior_vals.get(ACCT_SECURITY) + prior_vals.get(ACCT_SECURITY_DISCOUNTS);
+    // Stacy 2026-12-21: Livewire's usual RMR is Invision Monitoring Income
+    // plus Security Monitoring Income, before security discounts. The
+    // discount line books a whole multi-year discount in the month it is
+    // invoiced, so taking it out makes the month swing. Discounts are still
+    // read and returned for reference, but stay out of rmr.
+    rmr = closed_vals.get(ACCT_INVISION) + closed_vals.get(ACCT_SECURITY);
+    prior_rmr = prior_vals.get(ACCT_INVISION) + prior_vals.get(ACCT_SECURITY);
     out.put("rmr", rmr);
     out.put("prior_rmr", prior_rmr);
     out.put("accounts_found", found.size());
