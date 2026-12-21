@@ -1416,6 +1416,13 @@ Invision Monitoring Income (242) plus Security Monitoring Income (245)
 less Security Discounts (246), accrual basis, for the last closed month.
 Security Monitoring Expenses and the Parasol expense are left out.
 
+Update (Stacy, Dec 21): Livewire's usual RMR leaves the discounts in, i.e.
+242 plus 245 before Security Discounts (246). The discount line books a
+whole multi-year discount in the month it is invoiced, so netting it makes
+the month swing. The target is 70% of the premium, not a net-of-discounts
+figure, so the card moves to the usual basis. Discounts are still read but
+left out of the sum.
+
 - `healthcare_goal_data.dg` pulls a two-month P&L from QuickBooks through
   a new Creator connection named `quickbooks` and the app variable
   `QBO_REALM_ID` (the company id). A month counts once it ended 15 days

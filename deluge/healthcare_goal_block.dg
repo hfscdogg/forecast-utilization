@@ -114,6 +114,16 @@ String healthcare_goal_block()
         {
             change_line = "&#9660; " + money.get("change") + " from " + d.get("prior_month_label");
         }
+        // Stacy 2026-12-21: McKenzy's November reconciliation moved a
+        // misposted security discount entry out of monitoring income.
+        // October was not restated, so a November vs October change would
+        // compare corrected books with uncorrected ones. Show no change line
+        // while November is the closed month; from December on both months
+        // are on the corrected books.
+        if(d.get("month_label") == "November 2026")
+        {
+            change_line = "First month on the reconciled books";
+        }
 
         covered_disp = COVERAGE_NOW_PCT + "%";
         lead_line = "Livewire covers " + COVERAGE_NOW_PCT + "% of employee only healthcare today. Coverage steps up to " + COVERAGE_GOAL_PCT + "% when monthly recurring revenue reaches " + money.get("target") + ".";
@@ -163,7 +173,7 @@ String healthcare_goal_block()
                 "<td width='33%' style='" + cell_div + "'><p style='" + big + "'>" + plans_sec + "</p><p style='" + stat_label + "'>If all security</p><p style='margin:3px 0 0;font-size:11px;line-height:14px;color:" + TEXT_SECONDARY + ";'>$" + AVG_PLAN_SECURITY.round(0).toLong() + " average plan</p></td>" +
                 "</tr></table>";
         }
-        block = block + "<p style='margin:12px 0 0;font-size:11px;line-height:14px;color:" + TEXT_SECONDARY + ";'>Monthly recurring revenue from QuickBooks for " + d.get("month_label") + ": Invision and security monitoring income, less security discounts. Plans a week assume no cancellations over the " + weeks_disp + " weeks left. Every subscription we add gets us closer.</p>" +
+        block = block + "<p style='margin:12px 0 0;font-size:11px;line-height:14px;color:" + TEXT_SECONDARY + ";'>Monthly recurring revenue from QuickBooks for " + d.get("month_label") + ": Invision and security monitoring income, before security discounts. Plans a week assume no cancellations over the " + weeks_disp + " weeks left. Every subscription we add gets us closer.</p>" +
             "</td></tr></table>";
     }
     catch (hc_err)
