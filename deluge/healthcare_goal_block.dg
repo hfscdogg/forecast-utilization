@@ -114,6 +114,16 @@ String healthcare_goal_block()
         {
             change_line = "&#9660; " + money.get("change") + " from " + d.get("prior_month_label");
         }
+        // Stacy 2026-12-21: McKenzy's November reconciliation moved a
+        // misposted security discount entry out of monitoring income.
+        // October was not restated, so a November vs October change would
+        // compare corrected books with uncorrected ones. Show no change line
+        // while November is the closed month; from December on both months
+        // are on the corrected books.
+        if(d.get("month_label") == "November 2026")
+        {
+            change_line = "First month on the reconciled books";
+        }
 
         covered_disp = COVERAGE_NOW_PCT + "%";
         lead_line = "Livewire covers " + COVERAGE_NOW_PCT + "% of employee only healthcare today. Coverage steps up to " + COVERAGE_GOAL_PCT + "% when monthly recurring revenue reaches " + money.get("target") + ".";
