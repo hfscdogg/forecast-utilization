@@ -146,11 +146,20 @@ void scheduled_photo_picker()
                     }
                     score_html = "<p style='margin:6px 0 0;font-size:13px;color:" + INK + ";'><span style='display:inline-block;padding:2px 8px;background:" + badge_bg + ";color:#FFFFFF;font-weight:700;border-radius:10px;'>" + c.get("score") + "/10</span>&nbsp; " + c.get("reason") + "</p>";
                 }
-                // thumbnailLink is a short-lived signed URL (hours), fine
-                // for a same-day pick. Show the same 4:3 crop Monday's card
-                // will use (Henry 2026-11-06): a portrait photo comes back
-                // full width and the 150px box shows its top; a wide photo
-                // gets Google's center crop. Mirror: nailed_it.picker_thumb_url.
+                // Show the same 4:3 crop Monday's card will use (Henry
+                // 2026-11-06): a portrait photo comes back full width and
+                // the 150px box shows its top; a wide photo gets Google's
+                // center crop. Mirror: nailed_it.picker_thumb_url.
+                //
+                // Which link: Drive's thumbnailLink (thumb_url) is a signed
+                // URL that dies within hours, so the Dec 27 2026 email was
+                // blank by the time Henry opened it. A photo shared "anyone
+                // with the link" (the CRM sync folder is) uses the lasting
+                // drive.google.com/thumbnail link Monday's email uses. A
+                // photo that is not shared (Brand Library, until it is
+                // picked) would be blank there, so it keeps the signed link.
+                // Website photos keep their own public URL.
+                photo_id = c.get("id");
                 thumb = c.get("thumb_url");
                 thumb_html = "";
                 if(thumb != null && thumb != "")
@@ -177,7 +186,53 @@ void scheduled_photo_picker()
                             portrait = true;
                         }
                     }
-                    if(portrait)
+                    lasting = !photo_id.startsWith("http");
+                    if(lasting)
+                    {
+                        // Only a clear "not shared" answer drops the lasting
+                        // link; a failed check does not.
+                        try
+                        {
+                            share_params = Map();
+                            share_params.put("fields", "id,permissions(type)");
+                            share_params.put("supportsAllDrives", "true");
+                            share_resp = invokeurl
+                            [
+                                url: "https://www.googleapis.com/drive/v3/files/" + photo_id
+                                type: GET
+                                parameters: share_params
+                                connection: "google_drive"
+                            ];
+                            if(share_resp.get("id") != null)
+                            {
+                                lasting = false;
+                                share_perms = share_resp.get("permissions");
+                                if(share_perms != null)
+                                {
+                                    for each sp in share_perms
+                                    {
+                                        if(sp.get("type") == "anyone")
+                                        {
+                                            lasting = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        catch (share_err)
+                        {
+                            info "scheduled_photo_picker: sharing check errored for " + photo_id + ": " + share_err;
+                        }
+                    }
+                    if(lasting && portrait)
+                    {
+                        thumb = "https://drive.google.com/thumbnail?id=" + photo_id + "&sz=w400";
+                    }
+                    else if(lasting)
+                    {
+                        thumb = "https://drive.google.com/thumbnail?id=" + photo_id + "&sz=w400-h300-c";
+                    }
+                    else if(portrait)
                     {
                         thumb = thumb.replaceAll("=s220", "=w400");
                     }
