@@ -370,12 +370,23 @@ def test_portrait_photo_is_top_cropped_by_the_box_landscape_is_center_cropped():
     assert html.count("height:211px;overflow:hidden;") == 2
 
 
-def test_picker_thumb_shows_the_same_crop():
+def test_picker_thumb_uses_the_lasting_link_with_the_same_crop():
+    # Dec 27 2026: the signed lh3 links had expired when Henry opened the email.
     lh3 = "https://lh3.googleusercontent.com/drive-storage/abc=s220"
-    assert picker_thumb_url(lh3, PORTRAIT).endswith("=w400")
-    assert picker_thumb_url(lh3, LANDSCAPE).endswith("=w400-h300-c")
-    assert picker_thumb_url(lh3, None).endswith("=w400-h300-c")
-    assert picker_thumb_url("https://www.getlivewire.com/x.jpg", PORTRAIT) == "https://www.getlivewire.com/x.jpg"
+    base = "https://drive.google.com/thumbnail?id=f1&sz="
+    assert picker_thumb_url("f1", lh3, PORTRAIT) == base + "w400"
+    assert picker_thumb_url("f1", lh3, SIDEWAYS) == base + "w400"
+    assert picker_thumb_url("f1", lh3, LANDSCAPE) == base + "w400-h300-c"
+    assert picker_thumb_url("f1", lh3, None) == base + "w400-h300-c"
+
+
+def test_picker_thumb_keeps_website_urls_and_signed_links_for_unshared_photos():
+    lh3 = "https://lh3.googleusercontent.com/drive-storage/abc=s220"
+    site = "https://www.getlivewire.com/x.jpg"
+    assert picker_thumb_url(site, site, PORTRAIT) == site
+    assert picker_thumb_url("f1", lh3, PORTRAIT, link_shared=False).endswith("abc=w400")
+    assert picker_thumb_url("f1", lh3, LANDSCAPE, link_shared=False).endswith("abc=w400-h300-c")
+    assert picker_thumb_url("f1", None) is None
 
 
 # --- spread by deal, picker cap, Monday record (Henry 2026-11-06) -----------

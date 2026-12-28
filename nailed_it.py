@@ -481,18 +481,22 @@ PICKER_THUMB_W = 200
 PICKER_THUMB_H = 150
 
 
-def picker_thumb_url(thumb_url, meta=None):
+def picker_thumb_url(file_id, thumb_url, meta=None, link_shared=True):
     """Picker-email thumbnail showing the same 4:3 crop Monday's card will use.
 
-    thumb_url: Drive's signed thumbnailLink (lh3, ends "=s220") or a public
-    website URL. Wide photos get Google's center crop at 2x 200x150; portrait
-    photos come back full width so the 150px overflow box shows their top,
-    exactly like the email. Mirrors scheduled_photo_picker.dg.
+    file_id: the candidate id (a Drive id, or a public website URL).
+    thumb_url: Drive's signed thumbnailLink (lh3, ends "=s220") or the
+    website URL. The signed link dies within hours, so a photo shared "anyone
+    with the link" uses the lasting Drive thumbnail link instead
+    (drive_crop_url at 2x 200x150). link_shared=False (a Brand Library photo
+    nobody has picked yet) keeps the signed link, because the lasting one
+    would be blank. Mirrors scheduled_photo_picker.dg.
     """
-    if not thumb_url or "=s220" not in thumb_url:
+    if not thumb_url or file_id.startswith("http"):
         return thumb_url
-    size = "=w400" if is_portrait(meta) else "=w400-h300-c"
-    return thumb_url.replace("=s220", size)
+    if link_shared:
+        return drive_crop_url(file_id, meta, w=2 * PICKER_THUMB_W, h=2 * PICKER_THUMB_H)
+    return thumb_url.replace("=s220", "=w400" if is_portrait(meta) else "=w400-h300-c")
 
 
 def render_contrast_block(photo=None, failed_id=None, failed_meta=None):

@@ -1493,3 +1493,23 @@ To go live, paste `nailed_it_candidates`, `nailed_it_score` and
   places left after this week's job photos, and a stock boardroom shot from
   getlivewire.com scored 9/10 and topped the email. Website photos now only
   top the list up to MIN_JOBS (20), as before.
+
+## 2026-12-27: Picker email photos were blank by the evening
+
+Henry: "Nailed it photos didn't render in my email." The Sunday 4 PM picker
+email showed each photo through Drive's `thumbnailLink`, a signed URL that
+dies within hours. Three and a half hours later it answered 403.
+
+- `scheduled_photo_picker.dg` now shows a Drive photo through
+  `drive.google.com/thumbnail?id=<id>` (`sz=w400` for portrait,
+  `sz=w400-h300-c` for wide), the same lasting link Monday's email uses.
+- That link only works for a photo shared "anyone with the link". The CRM
+  sync folder is; Brand Library > Job Photos (a shared drive) is not until a
+  photo is picked. So the picker asks Drive about each photo it shows (at most
+  six), and one that is not shared keeps the signed link. The picker never
+  changes sharing itself. If the check fails, the lasting link is used.
+- Website photos keep their own URL. Scoring still uses the signed link,
+  since it reads it straight away.
+- Python mirror: `picker_thumb_url(file_id, thumb_url, meta, link_shared)`.
+
+To go live, paste `scheduled_photo_picker` into Creator. Nothing else changes.
