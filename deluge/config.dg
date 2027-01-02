@@ -387,12 +387,13 @@ NAILED_IT_FORM             = "Nailed_It_Photos";   /* see docs/nailed_it_photos_
  * sync-style name and no description, so they never pass the Nailed It
  * candidate filter even though the picker lists that subfolder. */
 NAILED_IT_FAILED_FOLDER_ID = "1befbCvOuzb4bFO9u3sBzVmpxsaW0Lk8W";
+/* Private folder of neutrally named photo copies the emails load (nailed_it_share.dg). */
+NAILED_IT_EMAIL_PHOTOS_FOLDER_ID = "1Db6X8rH1wOodXsUJTFCBWQTxljTypn1n";
 
 /* Creator App Variables (not in this repo):
  *   NAILED_IT_PICK_API_URL            published "Nailed It Pick" page URL incl. key;
  *                                     scheduled_photo_picker appends ?file_id=
  *   ANTHROPIC_API_KEY                 Claude API key for nailed_it_score (blank = unscored)
- *   NAILED_IT_EMAIL_ASSETS_FOLDER_ID  Plan B public folder for copies (optional)
  * Creator connection: "google_drive" (Google Drive, drive scope). */
 
 /* ============================================================

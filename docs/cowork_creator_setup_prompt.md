@@ -56,7 +56,6 @@ STEPS
 
 4. Add App Variables. Leave existing variables untouched.
    - NAILED_IT_PICK_API_URL: set it to the placeholder "pending" for now.
-   - NAILED_IT_EMAIL_ASSETS_FOLDER_ID: leave it empty.
    Confirm that ANTHROPIC_API_KEY exists, without opening its value.
 
 5. Add the functions under Workflow > Functions. Paste them in this order, each one's full file contents from deluge/:

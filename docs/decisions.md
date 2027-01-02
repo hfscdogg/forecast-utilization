@@ -1513,3 +1513,25 @@ dies within hours. Three and a half hours later it answered 403.
 - Python mirror: `picker_thumb_url(file_id, thumb_url, meta, link_shared)`.
 
 To go live, paste `scheduled_photo_picker` into Creator. Nothing else changes.
+
+## 2027-01-02: Emails show the app's own photo copies
+
+Henry: keep originals private "that way we're not breaking anything", and
+leave out photos with "credentials in it ... Private data" without losing
+"keypads and other useful photos".
+
+- `nailed_it_share.dg` no longer looks for or adds a link on the original.
+  It copies the photo into the private folder *Nailed It email photos*
+  (`1Db6X8rH1wOodXsUJTFCBWQTxljTypn1n`, made by the app), names the copy
+  "Livewire install photo", and turns the link on for that copy only. The
+  source id sits on the copy, so the Sunday picker and Monday's email reuse
+  one copy. If no copy can be made, an original whose link is already on
+  still works. This replaces Plan A, Plan B and the App Variable
+  `NAILED_IT_EMAIL_ASSETS_FOLDER_ID`, which nothing reads any more.
+- `scheduled_photo_picker.dg` shows those copies. No copy: signed link.
+- The scoring rubric names passwords, logins, PINs, alarm codes, Wi-Fi
+  details and customer details as grounds to leave a photo out, and keypads,
+  racks and ordinary touchscreens as no reason to.
+
+To go live, paste `nailed_it_share`, `nailed_it_score`,
+`scheduled_photo_picker` and `pick_nailed_photo` into Creator.

@@ -153,12 +153,10 @@ void scheduled_photo_picker()
                 //
                 // Which link: Drive's thumbnailLink (thumb_url) is a signed
                 // URL that dies within hours, so the Dec 27 2026 email was
-                // blank by the time Henry opened it. A photo shared "anyone
-                // with the link" (the CRM sync folder is) uses the lasting
-                // drive.google.com/thumbnail link Monday's email uses. A
-                // photo that is not shared (Brand Library, until it is
-                // picked) would be blank there, so it keeps the signed link.
-                // Website photos keep their own public URL.
+                // blank by the time Henry opened it. nailed_it_share gives a
+                // lasting one: the app's own copy of the photo, which Monday's
+                // email then reuses. If no copy can be made, the signed link
+                // stands in. Website photos keep their own public URL.
                 photo_id = c.get("id");
                 thumb = c.get("thumb_url");
                 thumb_html = "";
@@ -186,51 +184,18 @@ void scheduled_photo_picker()
                             portrait = true;
                         }
                     }
-                    lasting = !photo_id.startsWith("http");
-                    if(lasting)
+                    lasting_id = "";
+                    if(!photo_id.startsWith("http"))
                     {
-                        // Only a clear "not shared" answer drops the lasting
-                        // link; a failed check does not.
-                        try
-                        {
-                            share_params = Map();
-                            share_params.put("fields", "id,permissions(type)");
-                            share_params.put("supportsAllDrives", "true");
-                            share_resp = invokeurl
-                            [
-                                url: "https://www.googleapis.com/drive/v3/files/" + photo_id
-                                type: GET
-                                parameters: share_params
-                                connection: "google_drive"
-                            ];
-                            if(share_resp.get("id") != null)
-                            {
-                                lasting = false;
-                                share_perms = share_resp.get("permissions");
-                                if(share_perms != null)
-                                {
-                                    for each sp in share_perms
-                                    {
-                                        if(sp.get("type") == "anyone")
-                                        {
-                                            lasting = true;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        catch (share_err)
-                        {
-                            info "scheduled_photo_picker: sharing check errored for " + photo_id + ": " + share_err;
-                        }
+                        lasting_id = thisapp.nailed_it_share(photo_id);
                     }
-                    if(lasting && portrait)
+                    if(lasting_id != "" && portrait)
                     {
-                        thumb = "https://drive.google.com/thumbnail?id=" + photo_id + "&sz=w400";
+                        thumb = "https://drive.google.com/thumbnail?id=" + lasting_id + "&sz=w400";
                     }
-                    else if(lasting)
+                    else if(lasting_id != "")
                     {
-                        thumb = "https://drive.google.com/thumbnail?id=" + photo_id + "&sz=w400-h300-c";
+                        thumb = "https://drive.google.com/thumbnail?id=" + lasting_id + "&sz=w400-h300-c";
                     }
                     else if(portrait)
                     {

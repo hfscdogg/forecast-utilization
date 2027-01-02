@@ -1,5 +1,6 @@
 """Tests for the Nailed It / Failed It verdict block (nailed_it.py)."""
 
+import re
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -7,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from nailed_it import (  # noqa: E402
+    SCORING_RUBRIC,
     is_candidate,
     parse_photo_description,
     render_nailed_block,
@@ -373,19 +375,19 @@ def test_portrait_photo_is_top_cropped_by_the_box_landscape_is_center_cropped():
 def test_picker_thumb_uses_the_lasting_link_with_the_same_crop():
     # Dec 27 2026: the signed lh3 links had expired when Henry opened the email.
     lh3 = "https://lh3.googleusercontent.com/drive-storage/abc=s220"
-    base = "https://drive.google.com/thumbnail?id=f1&sz="
-    assert picker_thumb_url("f1", lh3, PORTRAIT) == base + "w400"
-    assert picker_thumb_url("f1", lh3, SIDEWAYS) == base + "w400"
-    assert picker_thumb_url("f1", lh3, LANDSCAPE) == base + "w400-h300-c"
-    assert picker_thumb_url("f1", lh3, None) == base + "w400-h300-c"
+    base = "https://drive.google.com/thumbnail?id=c1&sz="
+    assert picker_thumb_url("f1", lh3, PORTRAIT, copy_id="c1") == base + "w400"
+    assert picker_thumb_url("f1", lh3, SIDEWAYS, copy_id="c1") == base + "w400"
+    assert picker_thumb_url("f1", lh3, LANDSCAPE, copy_id="c1") == base + "w400-h300-c"
+    assert picker_thumb_url("f1", lh3, None, copy_id="c1") == base + "w400-h300-c"
 
 
-def test_picker_thumb_keeps_website_urls_and_signed_links_for_unshared_photos():
+def test_picker_thumb_keeps_website_urls_and_signed_links_when_there_is_no_copy():
     lh3 = "https://lh3.googleusercontent.com/drive-storage/abc=s220"
     site = "https://www.getlivewire.com/x.jpg"
     assert picker_thumb_url(site, site, PORTRAIT) == site
-    assert picker_thumb_url("f1", lh3, PORTRAIT, link_shared=False).endswith("abc=w400")
-    assert picker_thumb_url("f1", lh3, LANDSCAPE, link_shared=False).endswith("abc=w400-h300-c")
+    assert picker_thumb_url("f1", lh3, PORTRAIT).endswith("abc=w400")
+    assert picker_thumb_url("f1", lh3, LANDSCAPE).endswith("abc=w400-h300-c")
     assert picker_thumb_url("f1", None) is None
 
 
@@ -547,3 +549,30 @@ def test_scoring_batches_of_twenty():
     assert [len(b) for b in scoring_batches(list(range(40)))] == [20, 20]
     assert [len(b) for b in scoring_batches(list(range(25)))] == [20, 5]
     assert scoring_batches([]) == []
+
+
+def _dg(name):
+    path = Path(__file__).resolve().parent.parent / "deluge" / f"{name}.dg"
+    return re.sub(r"^\s*//.*$", "", path.read_text(), flags=re.M)
+
+
+def test_rubric_leaves_out_credentials_and_keeps_keypads():
+    for bit in ("password", "PIN", "alarm code", "Wi-Fi name with its password",
+                "address, phone number or account number", "Never repeat what such a label says"):
+        assert bit in SCORING_RUBRIC
+    for bit in ("keypad with engraved button names", "rack", "touchscreen showing ordinary controls"):
+        assert bit in SCORING_RUBRIC.split("no reason to disqualify:")[1]
+    # The Deluge rubric is the one that runs; the two must match word for word.
+    dg = re.search(r'RUBRIC = "((?:[^"\\]|\\.)*)"', _dg("nailed_it_score")).group(1)
+    assert dg.replace("\\n", "\n") == SCORING_RUBRIC
+
+
+def test_email_photos_are_neutral_copies_and_the_original_is_never_shared():
+    share = _dg("nailed_it_share")
+    assert 'COPY_NAME = "Livewire install photo"' in share
+    assert 'copy_body.put("name", COPY_NAME)' in share
+    # The only permission ever added goes on the copy.
+    assert re.findall(r'files/" \+ (\w+) \+ "/permissions', share) == ["copy_id"]
+    picker = _dg("scheduled_photo_picker")
+    assert "thisapp.nailed_it_share(photo_id)" in picker
+    assert 'thumbnail?id=" + photo_id' not in picker
