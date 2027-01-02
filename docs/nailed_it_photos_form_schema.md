@@ -47,9 +47,9 @@ One record per pick.
    newest first. One call a week, about $0.10.
 6. **Schedule:** run `scheduled_photo_picker` every Sunday at 16:00
    America/New_York.
-7. **Plan B (only if link sharing is blocked on the shared drive):** create
-   a My Drive folder, share it "anyone with the link: viewer", and put its
-   id in the App Variable `NAILED_IT_EMAIL_ASSETS_FOLDER_ID`.
+7. **Email photo copies:** nothing to set. `nailed_it_share` copies each
+   photo an email shows into the private folder *Nailed It email photos* and
+   turns the link on for that copy only. Originals are never link shared.
 8. **Failed It images:** back as a contrast (Henry 2026-11-06 11:58). Drop
    found images of other people's bad installs into the Drive folder
    *Failed It* (`1befbCvOuzb4bFO9u3sBzVmpxsaW0Lk8W`, under Livewire Job
@@ -82,10 +82,10 @@ pasted, and nothing syncs them automatically. On 2026-11-06 the live
 |---|---|
 | send_actuals_email | `sz=w564-h423-c` x2, `height:211px;overflow:hidden;` x2, `nailed it photo size unknown`, `subDay(7)` x2 and `toUpperCase() != "TBD"` |
 | nailed_it_candidates | `job_name.toUpperCase() == "TBD"`, `c.put("img_meta"` and `round_no` |
-| nailed_it_share | `permissions(type,role)` |
-| scheduled_photo_picker | `c.get("sent_by").contains("@")`, `height:150px;overflow:hidden;` and `PER_DEAL_SHOWN` |
+| nailed_it_share | `EMAIL_PHOTOS_FOLDER_ID` and `nailed_it_source` |
+| scheduled_photo_picker | `c.get("sent_by").contains("@")`, `height:150px;overflow:hidden;` , `PER_DEAL_SHOWN` and `lasting_id` |
 | pick_nailed_photo | `actuals email.");`, and no `only if the team hits target` |
-| nailed_it_score | `return fallback;` just before the final `}` |
+| nailed_it_score | `return fallback;` just before the final `}` and `a login, a PIN` |
 | generate_actuals, generate_forecast | `SALES_ROLE_NAME = "Sales";` |
 | CRM copyMeetingPhotosToDrive | `clientKey == "TBD"` |
 

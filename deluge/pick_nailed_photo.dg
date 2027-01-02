@@ -39,7 +39,7 @@ Map pick_nailed_photo(String file_id)
     public_id = thisapp.nailed_it_share(file_id);
     if(public_id == "")
     {
-        out.put("message", "Could not make that photo viewable by email. Check the google_drive connection and NAILED_IT_EMAIL_ASSETS_FOLDER_ID.");
+        out.put("message", "Could not make that photo viewable by email. Check the google_drive connection.");
         return out;
     }
 

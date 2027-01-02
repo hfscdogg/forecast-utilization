@@ -481,21 +481,21 @@ PICKER_THUMB_W = 200
 PICKER_THUMB_H = 150
 
 
-def picker_thumb_url(file_id, thumb_url, meta=None, link_shared=True):
+def picker_thumb_url(file_id, thumb_url, meta=None, copy_id=""):
     """Picker-email thumbnail showing the same 4:3 crop Monday's card will use.
 
     file_id: the candidate id (a Drive id, or a public website URL).
     thumb_url: Drive's signed thumbnailLink (lh3, ends "=s220") or the
-    website URL. The signed link dies within hours, so a photo shared "anyone
-    with the link" uses the lasting Drive thumbnail link instead
-    (drive_crop_url at 2x 200x150). link_shared=False (a Brand Library photo
-    nobody has picked yet) keeps the signed link, because the lasting one
-    would be blank. Mirrors scheduled_photo_picker.dg.
+    website URL. copy_id: the app's own link-shared copy of the photo
+    (nailed_it_share.dg, 2027-01-02: originals are never link shared).
+    The signed link dies within hours, so the email shows the copy through
+    the lasting Drive thumbnail link (drive_crop_url at 2x 200x150). With no
+    copy the signed link stands in. Mirrors scheduled_photo_picker.dg.
     """
     if not thumb_url or file_id.startswith("http"):
         return thumb_url
-    if link_shared:
-        return drive_crop_url(file_id, meta, w=2 * PICKER_THUMB_W, h=2 * PICKER_THUMB_H)
+    if copy_id:
+        return drive_crop_url(copy_id, meta, w=2 * PICKER_THUMB_W, h=2 * PICKER_THUMB_H)
     return thumb_url.replace("=s220", "=w400" if is_portrait(meta) else "=w400-h300-c")
 
 
@@ -550,8 +550,20 @@ SCORING_RUBRIC = (
     "- Works as a wide banner (roughly 2:1 crop).\n"
     "Set disqualified=true for a photo with identifiable faces, house "
     "numbers or street signs, screens showing personal information, or "
-    "anything a customer would not want sent to the whole company. Set "
-    "nailed_it=true only when score >= 7 and not disqualified. Keep each "
+    "anything a customer would not want sent to the whole company. "
+    # Henry 2027-01-02: leave out "anything with credentials in it ...
+    # Private data", without losing "keypads and other useful photos".
+    "Also set disqualified=true when credentials or private details can be "
+    "read in the photo: a password, a login, a PIN, an alarm code, a Wi-Fi "
+    "name with its password, or a customer's name with an address, phone "
+    "number or account number. Stickers on routers, modems, cameras and "
+    "their boxes often print a default password, so look at them closely. "
+    "Never repeat what such a label says in the reason. "
+    "These alone are no reason to disqualify: a keypad with engraved button "
+    "names, a rack, a touchscreen showing ordinary controls, a maker's logo "
+    "or model number, a cable label, or a sticker too small or blurred to "
+    "read. "
+    "Set nailed_it=true only when score >= 7 and not disqualified. Keep each "
     "reason under 15 words, naming what makes it good or bad. Return one "
     "entry per photo, using the photo numbers given."
 )

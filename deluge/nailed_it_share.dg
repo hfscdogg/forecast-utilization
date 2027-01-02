@@ -1,33 +1,130 @@
 String nailed_it_share(String file_id)
 {
-    // Make a Nailed It photo loadable by email clients and return the
-    // Drive file id to put in the <img> URL
-    // (https://drive.google.com/thumbnail?id=<id>&sz=w1200), or "" when
-    // neither route works (the caller then skips the verdict block).
+    // Make a photo loadable by email clients and return the Drive file id
+    // to put in the <img> URL
+    // (https://drive.google.com/thumbnail?id=<id>&sz=w1200), or "" when it
+    // cannot be done (the caller then skips the photo).
     //
-    // Plan A: grant "anyone with the link: viewer" on the library file.
-    // Plan B: the asset-library shared drive may forbid link sharing
-    // (admin policy). Then copy the file into EMAIL_ASSETS_FOLDER_ID, a
-    // My Drive folder already shared "anyone with the link", and use the
-    // copy, which inherits the folder's link access.
+    // 2027-01-02: the original is never link shared. The app copies it
+    // into a private My Drive folder it made, under a neutral name, and
+    // turns the link on for that one copy. An email can load the picture,
+    // and nobody can browse the other photos or read a client's name off
+    // the file. One copy per photo: the source id is kept on the copy
+    // (appProperties, visible only to this connection), so the Sunday
+    // picker and Monday's email use the same copy.
+    //
     // Needs the "google_drive" connection (see nailed_it_candidates.dg).
-    //
-    // Creator App Variable NAILED_IT_EMAIL_ASSETS_FOLDER_ID holds the
-    // Plan B folder id. Leave it blank to run Plan A only.
+    // The folder is the private My Drive folder "Nailed It email photos";
+    // keep the id in sync with config.dg.
     // Website photos (interim source) are already public: the URL is the id.
+    EMAIL_PHOTOS_FOLDER_ID = "1Db6X8rH1wOodXsUJTFCBWQTxljTypn1n";
+    COPY_NAME = "Livewire install photo";
     if(file_id.startsWith("http"))
     {
         return file_id;
     }
-    // Plan 0 (2026-11-06): the CRM-sync folder "Livewire Job Photos (CRM
-    // Sync)" is shared "anyone with the link" by Henry, so its photos are
-    // already viewable; the google_drive connection cannot set permissions
-    // itself (Google refused Plan A on a My Drive file), but it can read
-    // them. Any existing "anyone" permission means the file is good to go.
+    try
+    {
+        copy_id = "";
+        copy_open = false;
+        find_params = Map();
+        find_params.put("q", "'" + EMAIL_PHOTOS_FOLDER_ID + "' in parents and trashed = false and appProperties has { key='nailed_it_source' and value='" + file_id + "' }");
+        find_params.put("fields", "files(id,permissions(type))");
+        find_resp = invokeurl
+        [
+            url: "https://www.googleapis.com/drive/v3/files"
+            type: GET
+            parameters: find_params
+            connection: "google_drive"
+        ];
+        earlier = find_resp.get("files");
+        if(earlier != null)
+        {
+            for each ec in earlier
+            {
+                if(copy_id == "")
+                {
+                    copy_id = ec.get("id");
+                    earlier_perms = ec.get("permissions");
+                    if(earlier_perms != null)
+                    {
+                        for each ep in earlier_perms
+                        {
+                            if(ep.get("type") == "anyone")
+                            {
+                                copy_open = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if(copy_id == "")
+        {
+            source_tag = Map();
+            source_tag.put("nailed_it_source", file_id);
+            copy_body = Map();
+            copy_body.put("name", COPY_NAME);
+            copy_body.put("description", "");
+            copy_body.put("parents", {EMAIL_PHOTOS_FOLDER_ID});
+            copy_body.put("appProperties", source_tag);
+            // Viewers see the picture but cannot download the file.
+            copy_body.put("copyRequiresWriterPermission", true);
+            copy_resp = invokeurl
+            [
+                url: "https://www.googleapis.com/drive/v3/files/" + file_id + "/copy?supportsAllDrives=true"
+                type: POST
+                parameters: copy_body.toString()
+                headers: {"Content-Type": "application/json"}
+                connection: "google_drive"
+            ];
+            if(copy_resp.get("id") != null)
+            {
+                copy_id = copy_resp.get("id");
+            }
+            else
+            {
+                info "nailed_it_share: copy refused for " + file_id + ": " + copy_resp;
+            }
+        }
+        if(copy_id != "" && !copy_open)
+        {
+            perm = Map();
+            perm.put("role", "reader");
+            perm.put("type", "anyone");
+            perm_resp = invokeurl
+            [
+                url: "https://www.googleapis.com/drive/v3/files/" + copy_id + "/permissions"
+                type: POST
+                parameters: perm.toString()
+                headers: {"Content-Type": "application/json"}
+                connection: "google_drive"
+            ];
+            if(perm_resp.get("id") != null)
+            {
+                copy_open = true;
+            }
+            else
+            {
+                info "nailed_it_share: link refused for copy " + copy_id + ": " + perm_resp;
+            }
+        }
+        if(copy_id != "" && copy_open)
+        {
+            return copy_id;
+        }
+    }
+    catch (copy_err)
+    {
+        info "nailed_it_share: copy errored for " + file_id + ": " + copy_err;
+    }
+
+    // No copy: the original still works if its link is already on. This
+    // never turns a link on.
     try
     {
         check_params = Map();
-        check_params.put("fields", "permissions(type,role)");
+        check_params.put("fields", "permissions(type)");
         check_params.put("supportsAllDrives", "true");
         check_resp = invokeurl
         [
@@ -39,9 +136,9 @@ String nailed_it_share(String file_id)
         existing = check_resp.get("permissions");
         if(existing != null)
         {
-            for each ep in existing
+            for each op in existing
             {
-                if(ep.get("type") == "anyone")
+                if(op.get("type") == "anyone")
                 {
                     return file_id;
                 }
@@ -51,59 +148,6 @@ String nailed_it_share(String file_id)
     catch (check_err)
     {
         info "nailed_it_share: permission check errored for " + file_id + ": " + check_err;
-    }
-
-    perm = Map();
-    perm.put("role", "reader");
-    perm.put("type", "anyone");
-    try
-    {
-        perm_resp = invokeurl
-        [
-            url: "https://www.googleapis.com/drive/v3/files/" + file_id + "/permissions?supportsAllDrives=true"
-            type: POST
-            parameters: perm.toString()
-            headers: {"Content-Type": "application/json"}
-            connection: "google_drive"
-        ];
-        if(perm_resp.get("id") != null)
-        {
-            return file_id;
-        }
-        info "nailed_it_share: link share refused for " + file_id + ": " + perm_resp;
-    }
-    catch (share_err)
-    {
-        info "nailed_it_share: link share errored for " + file_id + ": " + share_err;
-    }
-
-    assets_folder = thisapp.Variables.NAILED_IT_EMAIL_ASSETS_FOLDER_ID;
-    if(assets_folder == null || assets_folder == "")
-    {
-        return "";
-    }
-    try
-    {
-        copy_body = Map();
-        copy_body.put("parents", {assets_folder});
-        copy_resp = invokeurl
-        [
-            url: "https://www.googleapis.com/drive/v3/files/" + file_id + "/copy?supportsAllDrives=true"
-            type: POST
-            parameters: copy_body.toString()
-            headers: {"Content-Type": "application/json"}
-            connection: "google_drive"
-        ];
-        copy_id = copy_resp.get("id");
-        if(copy_id != null)
-        {
-            return copy_id;
-        }
-        info "nailed_it_share: copy refused for " + file_id + ": " + copy_resp;
-    }
-    catch (copy_err)
-    {
-        info "nailed_it_share: copy errored for " + file_id + ": " + copy_err;
     }
     return "";
 }
